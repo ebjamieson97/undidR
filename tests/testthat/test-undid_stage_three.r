@@ -1,4 +1,4 @@
-test_that("undid_stage_three() computes the edge case SE for common adoption",
+test_that("undid_stage_three() works with one treated and one control silo",
   {
     dir <- system.file("extdata/common", package = "undidR")
     # Expect both warnings and correct result
@@ -7,7 +7,7 @@ test_that("undid_stage_three() computes the edge case SE for common adoption",
         {
           result <- undid_stage_three(dir, agg = "none", weights = "diff",
                                       only = c("71", "73"))
-          expect_equal(round(result$agg$se, 3), 0.073)
+          expect_equal(round(result$agg$se, 3), 0.037)
         },
         "'nperm' is less than 399."
       ),
@@ -35,24 +35,7 @@ test_that("undid_stage_three() works for common adoption and nperm warnings",
       expect_warning(
         {
           result <- undid_stage_three(dir, agg = "none", weights = "diff")
-          expect_equal(round(result$agg$att, 6), round(0.02381393, 6))
-        },
-        "'nperm' is less than 399."
-      ),
-      "nperm.*only 5"
-    )
-  }
-)
-
-test_that("undid_stage_three() works for common (silo) and nperm warnings",
-  {
-    dir <- system.file("extdata/common", package = "undidR")
-    # Expect both warnings and correct result
-    expect_warning(
-      expect_warning(
-        {
-          result <- undid_stage_three(dir, agg = "silo")
-          expect_equal(round(result$agg$att[1], 6), round(0.02397045, 6))
+          expect_equal(round(result$agg$att, 6), round(0.02179189, 6))
         },
         "'nperm' is less than 399."
       ),
@@ -208,39 +191,16 @@ test_that("S3 methods work for all aggregation methods", {
   }
 })
 
-test_that("S3 methods work for common adoption (silo and none only)", {
+test_that("S3 methods work for common adoption", {
   dir_common <- system.file("extdata/common", package = "undidR")
 
-  # Test silo aggregation
-  expect_warning(
-    expect_warning(
-      {
-        obj_silo <- undid_stage_three(dir_common, agg = "silo", nperm = 10)
-      },
-      "'nperm' is less than 399."
-    ),
-    "nperm.*only 5"
-  )
-
-  expect_output(print(obj_silo, level = "agg"), "Aggregate ATT")
-  expect_output(print(obj_silo, level = "sub"), "Sub-Aggregate ATTs")
-  expect_output(summary(obj_silo, level = "all"), "Subaggregate Results")
-
-  coef_agg <- coef(obj_silo, level = "agg")
-  expect_true(is.numeric(coef_agg))
-
-  coef_sub <- coef(obj_silo, level = "sub")
-  expect_s3_class(coef_sub, "data.frame")
-  expect_true(nrow(coef_sub) > 0)
-
-  # Test none aggregation
   expect_warning(
     expect_warning(
       expect_warning(
         {
-          obj_none <- undid_stage_three(dir_common, agg = "none", nperm = 10)
+          obj_none <- undid_stage_three(dir_common, agg = "silo", nperm = 10)
         },
-        "If 'agg = none' then 'weights' can only be either 'none' or 'diff'"
+        "Only the aggregate ATT is computed for common adoption"
       ),
       "'nperm' is less than 399."
     ),
@@ -342,7 +302,7 @@ test_that("plot method works with common adoption data", {
   expect_warning(
     expect_warning(
       {
-        result <- undid_stage_three(dir, agg = "silo", nperm = 10)
+        result <- undid_stage_three(dir, nperm = 10)
       },
       "'nperm' is less than 399."
     ),

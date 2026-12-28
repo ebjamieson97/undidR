@@ -33,15 +33,20 @@ Defaults to \code{"g"}. \code{"silo"} computes a subaggregate ATT for each silo,
 for each treatment time & post-treatment pair, separated by silo, \code{"time"}
 computes subaggregate ATTs for grouped by time since treatment, and \code{"none"}
 does not compute any subaggregate ATTs, but rather computes an aggregate ATT
-directly from the differences.}
+directly from the differences. Under common adoption, only the aggregate
+ATT is computed.}
 
 \item{weights}{A string, determines which of the weighting methodologies
 should be used. Options are: \code{"none"}, \code{"diff"}, \code{"att"}, or \code{"both"}.
-Defaults to the weighting choice specified in the filled diff CSV files.}
+Defaults to \code{"both"}. If \code{NULL}, uses the weighting choice specified in the
+filled diff CSV files. Under common adoption, every option other than
+\code{"none"} weights by the number of observations of each silo and period.}
 
 \item{covariates}{A logical value (either \code{TRUE} or \code{FALSE}) which specifies
 whether to use the \code{diff_estimate} column or the \code{diff_estimate_covariates}
-column from the filled diff df CSV files when computing ATTs.}
+column from the filled diff df CSV files when computing ATTs. Under common
+adoption, it selects the \code{mean_outcome} or the \code{lambda_covariates} column
+of the trends data CSV files instead.}
 
 \item{notyet}{A logical value which declares if the not-yet-treated
 differences from treated silos should be used as controls when computing
@@ -79,6 +84,13 @@ Takes in all of the filled diff df CSV files and uses them to compute
 group level ATTs as well as the aggregate ATT and its standard errors
 and p-values. Also takes in the trends data CSV files and uses them
 to produce parallel trends and event study plots.
+}
+\details{
+Under common adoption, the aggregate ATT is the coefficient on the
+treatment indicator in a regression of the time effects of every silo (from
+the trends data CSV files) on silo and time fixed effects, weighted by the
+number of observations of each silo and period. See Section 5.1 of Karim,
+Webb, Austin, and Strumpf (2026).
 }
 \examples{
 

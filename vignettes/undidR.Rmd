@@ -147,6 +147,8 @@ The third stage of **undidR** produces the aggregate ATT estimate, its standard 
 In the case of staggered adoption these group level ATTs can either be grouped by silo (`agg = "silo"`), by treatment time (`agg = "g"`), by treatment time for every time period after treatment has started (`agg = "gt"`),
 or, the `"gt"` aggregation can further be separated by silo with `agg = "sgt"`. There is also an option to aggregate by time since treatment with `agg = "time"`. 
 
+In the case of common adoption only the aggregate ATT is computed. It is the coefficient on the treatment indicator in a regression of the time effects of every silo (from the trends data) on silo and time fixed effects, weighted by the number of observations of each silo and period.
+
 `undid_stage_three()` returns an object with the class `UnDiDObj` which has four S3 methods: `summary()`, `print()`, `coef()`, and `plot()`.
 `summary()` and `plot()` are likely the most useful.
 
@@ -160,9 +162,9 @@ Further, you can access the diff matrix itself that is used to compute subaggreg
 
 ```{r, fig.width=6, fig.height=4, out.width = "70%", dpi=300, fig.align="center"}
 # `undid_stage_three()`, given a `dir_path`, will search that folder
-# for all CSV files that begin with "filled_diff_df_" and stitch
-# them together in order to compute the group level ATTs, aggregate ATT
-# and associated standard errors and p-values.
+# for all CSV files that begin with "filled_diff_df_" or "trends_data_"
+# and stitch them together in order to compute the group level ATTs,
+# aggregate ATT and associated standard errors and p-values.
 dir_path <- system.file("extdata/common", package = "undidR")
 results <- undid_stage_three(dir_path, covariates = FALSE, nperm = 399)
 summary(results)

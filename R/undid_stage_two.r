@@ -3,7 +3,10 @@
 #' Based on the information given in the received `empty_diff_df.csv`,
 #' computes the appropriate differences in mean outcomes at the local silo
 #' and saves as `filled_diff_df_$silo_name.csv`. Also stores trends data
-#' as `trends_data_$silo_name.csv`.
+#' as `trends_data_$silo_name.csv`. For common adoption with covariates, the
+#' trends data include the silo's covariate-adjusted time effects in the
+#' `lambda_covariates` column, which `undid_stage_three()` uses to compute the
+#' ATT.
 #'
 #' @details Covariates at the local silo should be renamed to match the
 #' spelling used in the `empty_diff_df.csv`.
@@ -246,6 +249,9 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   if ("diff_times" %in% names(diff_df)) {
     diff_df <- .fill_diff_df_staggered(silo_df, diff_df, covariate_cols,
                                        anonymize_size, anonymize_weights)
+    periods <- seq.Date(as.Date(diff_df$start_time[1], origin = "1970-01-01"),
+                        as.Date(diff_df$end_time[1], origin = "1970-01-01"),
+                        by = diff_df$freq[1])
     if (as.character(as.integer(diff_df[diff_df$RI == 0, "treat"][1])) == "1") {
       treatment_time <- diff_df[diff_df$RI == 0, "gvar"][1]
     } else {
@@ -253,31 +259,20 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
     }
     # Or fill common adoption diff_df
   } else if ("common_treatment_time" %in% names(diff_df)) {
-    diff_df <- .fill_diff_df_common(silo_df, diff_df, covariate_cols,
+    # Match the dates of the silo to the periods of the analysis
+    periods <- .common_adoption_periods(diff_df)
+    next_period <- seq.Date(max(periods), length.out = 2,
+                            by = diff_df$freq[1])[2]
+    date_dict <- .match_dates(c(periods, next_period),
+                              as.Date(unique(silo_df$time),
+                                      origin = "1970-01-01"), diff_df$freq[1])
+    silo_df$time <- as.Date(sapply(silo_df$time,
+                                   function(x) date_dict[[as.character(x)]]),
+                            origin = "1970-01-01")
+    diff_df <- .fill_diff_df_common(silo_df[silo_df$time %in% periods, ],
+                                    diff_df, covariate_cols,
                                     anonymize_size, anonymize_weights)
 
-    # Also do the date matching procedure (as in .fill_diff_df_staggered)
-    # for consistent trends_data
-    end_date <- seq.Date(as.Date(diff_df$end_time[1],
-                                 origin  = "1970-01-01"), length.out = 2,
-                         by = diff_df$freq[1])[2]
-    empty_diff_times <- seq.Date(as.Date(diff_df$start_time[1],
-                                         origin = "1970-01-01"),
-                                 as.Date(end_date, origin = "1970-01-01"),
-                                 by = diff_df$freq[1])
-    silo_diff_times <- unique(silo_df$time)
-    missing_times <- c(setdiff(silo_diff_times, empty_diff_times),
-                       setdiff(empty_diff_times, silo_diff_times))
-    if (length(missing_times > 0)) {
-      freq <- diff_df$freq[1]
-      date_dict <- .match_dates(as.Date(empty_diff_times,
-                                        origin = "1970-01-01"),
-                                as.Date(silo_diff_times,
-                                        origin = "1970-01-01"), freq)
-      silo_df$time <- as.Date(sapply(silo_df$time,
-                                     function(x) date_dict[[as.character(x)]]),
-                              origin = "1970-01-01")
-    }
     # Indicate treatment time for trends_data
     if (as.character(as.integer(diff_df$treat[1])) == "1") {
       treatment_time <- diff_df$common_treatment_time[1]
@@ -292,7 +287,16 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   # Fill trends_data
   trends_data <- .fill_trends_data(silo_df, diff_df, covariates,
                                    covariate_cols, silo_name, treatment_time,
-                                   anonymize_size, anonymize_weights)
+                                   periods, anonymize_size, anonymize_weights)
+  # Under common adoption, stage three uses the estimated time effects. Without
+  # covariates these are the mean outcomes.
+  if ("common_treatment_time" %in% names(diff_df)) {
+    trends_data$lambda_covariates <- if (identical(covariate_cols, "none")) {
+      NA_real_
+    } else {
+      .time_effects(silo_df, covariate_cols, periods)
+    }
+  }
   # Save as csv, print filepath, return dataframe
   date_format <- diff_df$date_format[1]
   diff_df$start_time <- .parse_date_to_string(
@@ -499,15 +503,64 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
 }
 
 #' @keywords internal
+# Start dates of the periods under common adoption. If no period would start at
+# the treatment time, the periods are counted from the treatment time instead,
+# so that no period mixes observations from before and after treatment.
+.common_adoption_periods <- function(diff_df) {
+  start <- as.Date(diff_df$start_time[1], origin = "1970-01-01")
+  end <- as.Date(diff_df$end_time[1], origin = "1970-01-01")
+  treatment_time <- as.Date(diff_df$common_treatment_time[1],
+                            origin = "1970-01-01")
+  freq <- diff_df$freq[1]
+  periods <- seq.Date(start, end, by = freq)
+  if (!treatment_time %in% periods) {
+    before <- seq.Date(treatment_time, start, by = paste0("-", freq))
+    after <- seq.Date(treatment_time, end, by = freq)
+    periods <- sort(unique(c(start, before, after)))
+  }
+  return(periods)
+}
+
+#' @keywords internal
+# Estimated time effects of a silo: the coefficients lambda_t of the regression
+# of the outcome on a complete set of time indicators and the covariates, whose
+# coefficients are the same in every period (Karim, Webb, Austin & Strumpf
+# 2026, eq. 40)
+.time_effects <- function(silo_df, covariate_cols, periods) {
+  silo_df <- silo_df[silo_df$time %in% periods, ]
+  time <- match(silo_df$time, periods)
+  n <- as.vector(table(factor(time, levels = seq_along(periods))))
+  period_means <- function(v) {
+    sums <- matrix(0, nrow = length(periods), ncol = ncol(v))
+    totals <- rowsum(v, time)
+    sums[as.integer(rownames(totals)), ] <- totals
+    sums / n
+  }
+  y <- as.matrix(as.numeric(silo_df$outcome))
+  x <- as.matrix(silo_df[, covariate_cols, drop = FALSE])
+  y_means <- period_means(y)
+  x_means <- period_means(x)
+
+  # Coefficients of the covariates from the deviations from the period means.
+  # Covariates that do not vary within periods, or are collinear with earlier
+  # ones, are left out.
+  x_dev <- x - x_means[time, , drop = FALSE]
+  varies <- colSums(x_dev^2) > 1e-20 * colSums(x^2)
+  gamma <- rep(0, ncol(x))
+  if (any(varies)) {
+    gamma[varies] <- qr.coef(qr(x_dev[, varies, drop = FALSE]),
+                             y - y_means[time, , drop = FALSE])
+    gamma[is.na(gamma)] <- 0
+  }
+  return(as.vector(y_means - x_means %*% gamma))
+}
+
+#' @keywords internal
 # Fill the empty_diff_df for common adoption during stage two
 .fill_diff_df_common <- function(silo_df, diff_df, covariates,
                                  anonymize_size, anonymize_weights) {
 
   treatment_time <- diff_df$common_treatment_time[1]
-  start_time <- diff_df$start_time[1]
-  end_time <- diff_df$end_time[1]
-  silo_df <- silo_df[(silo_df$time >= start_time) &
-                       (silo_df$time <= end_time), ]
   weights <- diff_df$weights[1]
   date_format <- diff_df$date_format[1]
 
@@ -566,13 +619,8 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
 # (used for labelling), while `covariate_cols` holds the (possibly dummy
 # expanded) column names used in the residualizing regressions.
 .fill_trends_data <- function(silo_df, diff_df, covariates, covariate_cols,
-                              silo_name, treatment_time, anonymize_size,
-                              anonymize_weights) {
-  silo_times <- seq.Date(from = as.Date(diff_df$start_time[1],
-                                        origin = "1970-01-01"),
-                         to = as.Date(diff_df$end_time[1],
-                                      origin = "1970-01-01"),
-                         by = diff_df$freq[1])
+                              silo_name, treatment_time, silo_times,
+                              anonymize_size, anonymize_weights) {
   ntimes <- length(silo_times)
   headers <- c("silo_name", "treatment_time", "time", "mean_outcome",
                "mean_outcome_residualized", "covariates", "date_format", "freq",

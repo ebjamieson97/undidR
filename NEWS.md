@@ -1,3 +1,10 @@
+# undidR (development version)
+* The ATT under common adoption is now computed as in Section 5.1 of the latest version of [Karim, Webb, Austin, and Strumpf](https://arxiv.org/abs/2403.15910). `undid_stage_three()` regresses the time effects of every silo on silo fixed effects, time fixed effects, and the treatment indicator, weighting by the number of observations of each silo and period (unless `weights = "none"`). Previously, it compared one pre/post difference per silo. Common adoption results change; staggered adoption results do not.
+  * `undid_stage_three()` now needs the trends data CSV file of every silo under common adoption. Without covariates, files from earlier versions still work. With covariates, every silo needs to rerun `undid_stage_two()`, which adds the column `lambda_covariates` to the trends data.
+  * Only the aggregate ATT is computed. `agg = "silo"` gives a warning.
+  * If no period starts at the treatment time, `undid_stage_two()` now counts the periods from the treatment time, so that no period mixes observations from before and after treatment.
+  * Observations dated after `end_time` but within the last period are now included in the differences of common adoption, as they already were for staggered adoption and in the trends data.
+
 # undidR 3.0.3
 * `undid_stage_two()` now accepts categorical covariates. Character and factor covariates are automatically converted into dummy variables, omitting a reference category (the lowest level for factors, otherwise the first category after sorting).
 * Added the optional `factor` argument to `undid_stage_two()` for declaring covariates that should be treated as categorical even when they are not character or factor columns (e.g. numerically coded categories). Accepts a character vector (`factor = c("educ", "race")`) or formula(s) (`factor = ~educ + race`, `factor = ~educ ~race`, or `factor = c(~educ, ~race)`).

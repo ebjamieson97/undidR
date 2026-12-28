@@ -117,13 +117,24 @@
   }
 
   # Compute hat matrix diagonal if needed for HC2/HC3/HC4
+  h <- NULL
   if (hc %in% c("hc2", "hc3", "hc4")) {
     h <- sapply(1:n, function(i) {
       t(x[i, ]) %*% XXinv %*% x[i, ]
     })
   }
 
-  # Construct omega based on HC type
+  # Sandwich estimator
+  omega_diag <- .hc_omega(resid, h, n, k, hc)
+  return(XXinv %*% crossprod(x, omega_diag * x) %*% XXinv)
+
+}
+
+#' @keywords internal
+#' Diagonal of omega for the given type of HCCME: the squared residuals with
+#' the adjustment for the number of observations n and of coefficients k (HC1)
+#' or for the leverages h (HC2, HC3 and HC4)
+.hc_omega <- function(resid, h, n, k, hc) {
   if (hc == "hc0") {
     omega_diag <- resid^2
   } else if (hc == "hc1") {
@@ -137,10 +148,7 @@
     delta <- pmin(4, h / h_bar)
     omega_diag <- (resid^2) / ((1 - h)^delta)
   }
-
-  # Sandwich estimator
-  return(XXinv %*% crossprod(x, omega_diag * x) %*% XXinv)
-
+  return(omega_diag)
 }
 
 #' @keywords internal

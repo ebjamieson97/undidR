@@ -72,7 +72,10 @@ use $trends_data to access the trends data data frame.
 Based on the information given in the received \code{empty_diff_df.csv},
 computes the appropriate differences in mean outcomes at the local silo
 and saves as \code{filled_diff_df_$silo_name.csv}. Also stores trends data
-as \code{trends_data_$silo_name.csv}.
+as \code{trends_data_$silo_name.csv}. For common adoption with covariates, the
+trends data include the silo's covariate-adjusted time effects in the
+\code{lambda_covariates} column, which \code{undid_stage_three()} uses to compute the
+ATT.
 }
 \details{
 Covariates at the local silo should be renamed to match the
