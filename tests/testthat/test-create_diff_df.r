@@ -1,10 +1,17 @@
 test_that("freq and freq_multiplier args are handled correctly",
   {
     init_csv <- system.file("extdata/staggered", "init.csv", package = "undidR")
-    expect_equal(create_diff_df(init_csv, "yyyy", "yearly",
-                                freq_multiplier = 4)$freq[1], "4 years")
-    expect_equal(create_diff_df(init_csv, "yyyy", "monthly",
-                                freq_multiplier = 20)$freq[1], "20 months")
+    # Some of the treatment times are within the same period
+    expect_warning(
+      diff_df <- create_diff_df(init_csv, "yyyy", "yearly",
+                                freq_multiplier = 4), "MAY BE BIASED"
+    )
+    expect_equal(diff_df$freq[1], "4 years")
+    expect_warning(
+      diff_df <- create_diff_df(init_csv, "yyyy", "monthly",
+                                freq_multiplier = 20), "MAY BE BIASED"
+    )
+    expect_equal(diff_df$freq[1], "20 months")
   }
 )
 
@@ -38,15 +45,15 @@ test_that("alternative date formats work, staggered adoption",
     init_csv <- system.file("extdata/altdateformats/staggered/yyyym00",
                             "init_yyyym00.csv", package = "undidR")
     diff_times <- create_diff_df(init_csv, "yyyym00", "yearly",
-                                 freq_multiplier = 8)$diff_times[1]
+                                 freq_multiplier = 2)$diff_times[1]
 
-    expect_equal(diff_times, "1991m1;1983m1")
+    expect_equal(diff_times, "1991m1;1989m1")
 
     init_csv <- system.file("extdata/altdateformats/staggered/yyyy_mm_dd",
                             "init_yyyy_mm_dd.csv", package = "undidR")
     expect_equal(create_diff_df(init_csv, "yyyy/mm/dd", "yearly",
-                                freq_multiplier = 8)$diff_times[1],
-                 "1991/01/01;1983/01/01")
+                                freq_multiplier = 2)$diff_times[1],
+                 "1991/01/01;1989/01/01")
   }
 )
 

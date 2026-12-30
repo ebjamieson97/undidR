@@ -15,7 +15,8 @@ or sub-aggregate results.}
 \item{...}{other arguments}
 }
 \value{
-A data frame of coefficient estimates
+The aggregate ATT (one per policy for the policy aggregations), or a
+data frame of the sub-aggregate ATTs
 }
 \description{
 Extract coefficients from \code{UnDiDObj}

@@ -1,30 +1,18 @@
-test_that(".ensure_full_rank() drops covariates collinear with the intercept",
-  {
-    # Dummies for every category (reference absent) sum to the intercept
-    x <- cbind(1, c(0, 1, 0, 1, 1, 0),
-               d1 = c(1, 0, 0, 1, 0, 0), d2 = c(0, 1, 1, 0, 1, 1))
-    res <- .ensure_full_rank(x)
-    expect_equal(ncol(res), 3)
-    expect_equal(res[, 1:2], x[, 1:2])
-    expect_equal(colnames(res)[3], "d1")
+test_that(".orthogonalize() keeps the first of collinear columns", {
+  x <- cbind(a = c(1, -1, 2, -2), b = 0, c = c(2, -2, 4, -4),
+             d = c(1, 1, -1, -1), e = c(2, 0, 1, -3))
+  result <- .orthogonalize(x)
+  expect_equal(result$kept, c(1, 4))
+  # b is all zeros, so it is dropped but not reported; e is a + d
+  expect_equal(result$collinear, c(3, 5))
+  expect_equal(result$q %*% result$r, unname(x[, c("a", "d")]),
+               ignore_attr = TRUE)
+  expect_equal(crossprod(result$q), diag(2))
+  expect_length(.orthogonalize(x[, 0])$kept, 0)
+})
 
-    # A constant covariate is collinear with the intercept
-    x2 <- cbind(1, c(0, 1, 0, 1), c(2, 2, 2, 2), c(1, 3, 2, 5))
-    expect_equal(.ensure_full_rank(x2), x2[, c(1, 2, 4)])
-
-    # Already full rank: unchanged
-    expect_equal(.ensure_full_rank(x2[, c(1, 2, 4)]), x2[, c(1, 2, 4)])
-  }
-)
-
-test_that(".ensure_full_rank() with protect = FALSE",
-  {
-    x <- cbind(a = c(1, 1, 1), b = c(0, 0, 0), c = c(1, 2, 3),
-               d = c(2, 3, 4))
-    expect_equal(colnames(.ensure_full_rank(x, protect = FALSE)), c("a", "c"))
-
-    # Zero-column input is returned as is
-    x0 <- matrix(numeric(0), nrow = 3, ncol = 0)
-    expect_equal(dim(.ensure_full_rank(x0, protect = FALSE)), c(3L, 0L))
-  }
-)
+test_that("p-values and checks of arguments", {
+  expect_equal(.t_pvalue(c(-2, 2), 5), rep(2 * pt(-2, 5), 2))
+  expect_error(.validate_logical_args("yes", "notyet"), "notyet must be")
+  expect_error(.validate_logical_args(NA, "notyet"), "notyet must be")
+})

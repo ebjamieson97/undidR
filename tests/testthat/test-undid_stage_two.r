@@ -7,7 +7,7 @@ test_that("`undid_stage_two()` processes staggered adoption properly",
     expect_equal(df$diff_df$diff_estimate[1], 0.129166666666667)
     expect_equal(df$diff_df$diff_estimate_covariates[1], 0.116348471515476)
     expect_equal(df$trends_data$mean_outcome[1], 0.306122448979592)
-    expect_equal(df$trends_data$mean_outcome_residualized[1], 0.199879951980792)
+    expect_equal(df$trends_data$lambda_covariates[1], 0.363207595997559)
   }
 )
 
@@ -33,7 +33,7 @@ test_that("argument consider_covariates works as intended",
     expect_equal(df$diff_df$diff_estimate[1], 0.129166666666667)
     expect_equal(df$diff_df$diff_estimate_covariates[1], NA_real_)
     expect_equal(df$trends_data$mean_outcome[1], 0.306122448979592)
-    expect_equal(df$trends_data$mean_outcome_residualized[1], NA_real_)
+    expect_equal(df$trends_data$lambda_covariates[1], NA_real_)
   }
 )
 
@@ -58,7 +58,7 @@ test_that("rows with missing values are dropped with a per-column warning",
     expect_warning(
       df <- undid_stage_two(empty_diff_filepath, "71", silo_data, "year",
                             "coll", "yyyy"),
-      "coll: 3\n  asian: 2\n  year: 1\nDropped 5 row(s)",
+      "coll: 3\n  year: 1\n  asian: 2\nDropped 5 row(s)",
       fixed = TRUE
     )
     expect_s3_class(df$diff_df, "data.frame")

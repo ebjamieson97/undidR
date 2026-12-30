@@ -15,13 +15,13 @@ status](https://www.r-pkg.org/badges/version/undidR)](https://CRAN.R-project.org
 The **undidR** package provides the framework for implementing
 difference-in-differences with unpoolable data (UNDID) developed in
 [Karim, Webb, Austin, and Strumpf
-(2026)](https://arxiv.org/abs/2403.15910). UNDID is designed to
-estimate the average treatment effect on the treated (ATT) in settings
-where data from different silos cannot be pooled together (potentially
-for reasons of confidentiality). The package supports both common and
-staggered adoption scenarios, as well as the optional inclusion of
-covariates. Additionally, **undidR** incorporates a randomization
-inference (RI) procedure, based on [MacKinnon and Webb
+(2026)](https://arxiv.org/abs/2403.15910). UNDID is designed to estimate
+the average treatment effect on the treated (ATT) in settings where data
+from different silos cannot be pooled together (potentially for reasons
+of confidentiality). The package supports both common and staggered
+adoption scenarios, as well as the optional inclusion of covariates.
+Additionally, **undidR** incorporates a randomization inference (RI)
+procedure, based on [MacKinnon and Webb
 (2020)](https://doi.org/10.1016/j.jeconom.2020.04.024), for calculating
 p-values for the UNDID ATT.
 
@@ -59,7 +59,7 @@ init <- create_init_csv(silo_names = c("73", "46", "54", "23", "86", "32",
                         treatment_times = c(rep("control", 6),
                                             "1991", "1993", "1996", "1997",
                                             "1997", "1998"))
-#> init.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpAluOGo/init.csv
+#> init.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpWWIp3y/init.csv
 init
 #>    silo_name start_time end_time treatment_time
 #> 1         73       1989     2000        control
@@ -80,7 +80,7 @@ init_filepath <- normalizePath(file.path(tempdir(), "init.csv"),
 empty_diff_df <- create_diff_df(init_filepath, date_format = "yyyy",
                                 freq = "yearly",
                                 covariates = c("asian", "black", "male"))
-#> empty_diff_df.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpAluOGo/empty_diff_df.csv
+#> empty_diff_df.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpWWIp3y/empty_diff_df.csv
 head(empty_diff_df, 4)
 #>   silo_name gvar treat diff_times        gt RI start_time end_time weights
 #> 1        73 1991     0  1991;1990 1991;1991  0       1989     2000    both
@@ -97,6 +97,11 @@ head(empty_diff_df, 4)
 #> 2 asian;black;male        yyyy 1 year NA  NA             NA
 #> 3 asian;black;male        yyyy 1 year NA  NA             NA
 #> 4 asian;black;male        yyyy 1 year NA  NA             NA
+#>            treatment_times implementation
+#> 1 1991;1993;1996;1997;1998        blended
+#> 2 1991;1993;1996;1997;1998        blended
+#> 3 1991;1993;1996;1997;1998        blended
+#> 4 1991;1993;1996;1997;1998        blended
 ```
 
 ### Stage Two: `undid_stage_two()`
@@ -108,8 +113,8 @@ empty_diff_filepath <- system.file("extdata/staggered", "empty_diff_df.csv",
 stage2 <- undid_stage_two(empty_diff_filepath, silo_name = "71",
                           silo_df = silo_data, time_column = "year",
                           outcome_column = "coll", silo_date_format = "yyyy")
-#> filled_diff_df_71.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpAluOGo/filled_diff_df_71.csv
-#> trends_data_71.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpAluOGo/trends_data_71.csv
+#> filled_diff_df_71.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpWWIp3y/filled_diff_df_71.csv
+#> trends_data_71.csv saved to: C:/Users/Eric Bruce Jamieson/AppData/Local/Temp/RtmpWWIp3y/trends_data_71.csv
 head(stage2$diff_df, 4)
 #>   silo_name gvar treat diff_times        gt RI start_time end_time weights
 #> 1        71 1991     1  1991;1990 1991;1991  0       1989     2000    both
@@ -126,31 +131,43 @@ head(stage2$diff_df, 4)
 #> 2 asian;black;male        yyyy 1 year  98  50             NA
 #> 3 asian;black;male        yyyy 1 year 102  54             NA
 #> 4 asian;black;male        yyyy 1 year  95  47             NA
+#>            treatment_times implementation
+#> 1 1991;1993;1996;1997;1998 blended;region
+#> 2 1991;1993;1996;1997;1998 blended;region
+#> 3 1991;1993;1996;1997;1998 blended;region
+#> 4 1991;1993;1996;1997;1998 blended;region
 head(stage2$trends_data, 4)
-#>   silo_name treatment_time time mean_outcome mean_outcome_residualized
-#> 1        71           1991 1989    0.3061224                 0.1998800
-#> 2        71           1991 1990    0.2708333                 0.1502040
-#> 3        71           1991 1991    0.4000000                 0.1949109
-#> 4        71           1991 1992    0.3400000                 0.1876636
-#>         covariates date_format   freq  n
-#> 1 asian;black;male        yyyy 1 year 49
-#> 2 asian;black;male        yyyy 1 year 48
-#> 3 asian;black;male        yyyy 1 year 45
-#> 4 asian;black;male        yyyy 1 year 50
+#>   silo_name treatment_time time mean_outcome lambda_covariates       covariates
+#> 1        71           1991 1989    0.3061224         0.3632076 asian;black;male
+#> 2        71           1991 1990    0.2708333         0.3471528 asian;black;male
+#> 3        71           1991 1991    0.4000000         0.4660177 asian;black;male
+#> 4        71           1991 1992    0.3400000         0.4187409 asian;black;male
+#>   date_format   freq  n diff_var diff_var_covariates weights anonymize_size
+#> 1        yyyy 1 year 49       NA                  NA    both             NA
+#> 2        yyyy 1 year 48       NA                  NA    both             NA
+#> 3        yyyy 1 year 45       NA                  NA    both             NA
+#> 4        yyyy 1 year 50       NA                  NA    both             NA
+#>   implementation
+#> 1 blended;region
+#> 2 blended;region
+#> 3 blended;region
+#> 4 blended;region
 ```
 
 ### Stage Three: `undid_stage_three()`
 
 ``` r
 dir_path <- system.file("extdata/staggered", package = "undidR")
-results <- undid_stage_three(dir_path, agg = "g", covariates = TRUE,
+results <- undid_stage_three(dir_path, agg = "cohort", covariates = TRUE,
                              nperm = 399, hc = "hc0", verbose = NULL)
 summary(results)
 #> 
 #>   Weighting: both
-#>   Aggregation: g
+#>   Aggregation: cohort
+#>   Adoption: staggered
 #>   Not-yet-treated: FALSE
 #>   Covariates: asian, black, male
+#>   Implementation: blended
 #>   HCCME: hc0
 #>   Period Length: 1 year
 #>   First Period: 1989
@@ -158,17 +175,17 @@ summary(results)
 #>   Permutations: 399
 #> 
 #> Aggregate Results:
-#>        ATT Std. Error    p-value RI p-value Jackknife SE Jackknife p-value
-#>  0.0727396 0.02600099 0.04893262      0.045   0.03617827        0.06953037
+#>         ATT Std. Error   p-value RI p-value Jackknife SE Jackknife p-value
+#>  0.07249575 0.02579544 0.0482968       0.05   0.03568103        0.06704623
 #> 
 #> Subaggregate Results:
 #> Treatment Time              ATT         SE    p-value   RI p-val      JK SE   JK p-val     Weight
-#> -------------------------------------------------------------------------------------------------------------- 
-#> 1991                     0.0434     0.0252     0.0899     0.3450         NA         NA     0.2428
-#> 1993                     0.0478     0.0242     0.0528     0.4475         NA         NA     0.2305
-#> 1996                     0.0451     0.0353     0.2106     0.5700         NA         NA     0.0910
-#> 1997                     0.1322     0.0294     0.0001     0.0550     0.0525     0.0285     0.3863
-#> 1998                    -0.0812     0.0602     0.1937     0.3000         NA         NA     0.0494
+#> ------------------------------------------------------------------------------------------------- 
+#> 1991                     0.0426     0.0195     0.0565     0.3975         NA         NA     0.2428
+#> 1993                     0.0474     0.0164     0.0236     0.4425         NA         NA     0.2305
+#> 1996                     0.0454     0.0208     0.0941     0.6200         NA         NA     0.0910
+#> 1997                     0.1315     0.0256     0.0013     0.0500     0.0514     0.0267     0.3863
+#> 1998                    -0.0751     0.0570     0.3185     0.3700         NA         NA     0.0494
 ```
 
 ``` r
@@ -178,10 +195,11 @@ plot(results, lwd = 2, legend = "topleft")
 <img src="man/figures/README-parallel-trends-plot-1.png" width="70%" style="display: block; margin: auto;" />
 
 The S3 method of `plot()` for an UnDiDObj accepts parameters inherited
-from default `plot()` such as `main`, as well as the additional
-parameters of: `ci` (confidence interval), `event_window` (periods
-before / after treatment to plot), and `event` (TRUE or FALSE to plot
-either event study or parallel trends plots).
+from default `plot()` such as `main`, as well as additional parameters
+such as `ci` (confidence interval), `event_window` (periods before /
+after treatment to plot), and `event` (TRUE or FALSE to plot either
+event study or parallel trends plots). See `?plot.UnDiDObj` for all of
+them.
 
 ``` r
 

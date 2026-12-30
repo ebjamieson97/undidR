@@ -30,7 +30,7 @@ are spelled the same in this data frame as they are in the
 
 \item{time_column}{A character which indicates the name of the column in
 the \code{silo_df} which contains the date data. Ensure the \code{time_column}
-references a column of character values.}
+references a column of character or \code{Date} values.}
 
 \item{outcome_column}{A character which indicates the name of the column in
 the \code{silo_df} which contains the outcome of interest. Ensure the
@@ -66,15 +66,16 @@ categorical. Defaults to \code{NULL}.}
 A list of data frames. The first being the filled differences
 data frame, and the second being the trends data data frame. Use
 the suffix $diff_df to access the filled differences data frame, and
-use $trends_data to access the trends data data frame. For common adoption,
-the list only has the trends data data frame.
+use $trends_data to access the trends data data frame. If only the trends data
+are needed (see above), the list only has the trends data data frame.
 }
 \description{
 Based on the information given in the received \code{empty_diff_df.csv},
 computes the appropriate differences in mean outcomes at the local silo
 and saves as \code{filled_diff_df_$silo_name.csv}. Also stores trends data
-as \code{trends_data_$silo_name.csv}. For common adoption, only the trends data
-are computed and saved.
+as \code{trends_data_$silo_name.csv}. For common adoption, and if only
+\code{implementation = "region"} was chosen in \code{\link[=create_diff_df]{create_diff_df()}}, the trends data
+are all that is needed: only \code{trends_data_$silo_name.csv} is saved.
 }
 \details{
 Covariates at the local silo should be renamed to match the
@@ -94,15 +95,20 @@ affected column. Values in character or factor columns that are empty or
 contain only whitespace are treated as missing. Other values are not
 modified (e.g. leading or trailing whitespace is not removed).
 
-For common adoption, the trends data have these additional columns, which
-\code{undid_stage_three()} uses:
+Infinite values count as missing. Covariates that are collinear with earlier
+ones are left out, with a warning.
+
+The trends data have one row per period. Their main columns are:
 \itemize{
-\item \code{lambda_covariates}: the covariate-adjusted time effects of the silo. Without
-covariates, \code{mean_outcome} is used instead.
+\item \code{mean_outcome}: the mean of the outcome.
+\item \code{lambda_covariates}: the covariate-adjusted time effects of the silo, which
+are estimated from all of its periods.
+\item \code{n}: the number of observations.
 \item \code{diff_var} and \code{diff_var_covariates}: the variance of the difference between
-the two periods, without and with covariates, if there are only two periods.
-\item \code{weights}: the choice of weights made in \code{create_diff_df()}.
-\item \code{anonymize_size}: the value of \code{anonymize_size}, if used.
+the two periods, without and with covariates. Only for common adoption with
+two periods.
+\item \code{weights}, \code{implementation}, \code{anonymize_size}: the choices made in
+\code{\link[=create_diff_df]{create_diff_df()}} and \code{undid_stage_two()}.
 }
 }
 \examples{

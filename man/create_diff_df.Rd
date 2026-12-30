@@ -12,7 +12,8 @@ create_diff_df(
   freq_multiplier = FALSE,
   weights = "both",
   filename = "empty_diff_df.csv",
-  filepath = tempdir()
+  filepath = tempdir(),
+  implementation = "blended"
 )
 }
 \arguments{
@@ -29,7 +30,7 @@ silo. Options are: \code{"yearly"}, \code{"monthly"}, \code{"weekly"}, or \code{
 at each silo. If \code{FALSE} (default) uses covariates from the \code{init.csv}.}
 
 \item{freq_multiplier}{A numeric value or \code{FALSE} (default).
-Specify if the frequency should be multiplied by a non-zero integer.}
+Specify if the frequency should be multiplied by a positive integer.}
 
 \item{weights}{A character indicating the weighting to use. The options are
 \code{"none"}, \code{"diff"}, \code{"att"}, and \code{"both"}. The options reflect the levels at
@@ -44,6 +45,10 @@ weights at all. Defaults to \code{"both"}.}
 \code{"empty_diff_df.csv"}}
 
 \item{filepath}{Filepath to save the CSV file. Defaults to \code{tempdir()}.}
+
+\item{implementation}{A character (vector) specifying how the silos adjust
+for the covariates: \code{"blended"} (default), \code{"region"}, or both
+(\code{c("blended", "region")} or \code{"both"}). See Details.}
 }
 \value{
 A data frame detailing the silo and time combinations for which
@@ -61,6 +66,21 @@ Ensure that dates in the \code{init.csv} are entered consistently
 in the same date format. Call \code{\link[=undid_date_formats]{undid_date_formats()}} to see a list of valid
 date formats. Covariates specified when calling \code{create_diff_df()} will
 override any covariates specified in the \code{init.csv}.
+
+With \code{implementation = "blended"}, every silo estimates each difference from
+the two periods that it compares, so the effects of the covariates are
+estimated again for every pair of periods. With \code{implementation = "region"},
+every silo estimates one effect per covariate from all of its periods. The
+results are then the same as those of the \pkg{didintR} package with
+\code{ccc = "region"}. For \code{"region"}, \code{\link[=undid_stage_two]{undid_stage_two()}} only creates the trends
+data CSV file, and no filled diff df CSV file, unless \code{"blended"} is chosen as
+well. The two are the same without covariates and under common adoption. If
+both are chosen, \code{\link[=undid_stage_three]{undid_stage_three()}} uses the first one by default.
+
+The periods start at \code{start_time} and have the length given by \code{freq} and
+\code{freq_multiplier}. The last period is the one that contains \code{end_time}. If a
+treatment time falls inside a period, the observations from the treatment time
+on belong to the next period, which is then the first treated period.
 }
 \examples{
 file_path <- system.file("extdata/staggered", "init.csv",

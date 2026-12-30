@@ -1,53 +1,74 @@
 #' Computes UNDID results
 #'
-#' Takes in all of the filled diff df CSV files and uses them to compute
-#' group level ATTs as well as the aggregate ATT and its standard errors
-#' and p-values. Also takes in the trends data CSV files and uses them
-#' to produce parallel trends and event study plots. Under common adoption,
-#' everything is computed from the trends data CSV files.
+#' Takes in the filled diff df and trends data CSV files of all silos and
+#' computes the aggregate ATT and the subaggregate ATTs, with their standard
+#' errors and p-values. The results can be plotted with [plot.UnDiDObj()].
 #'
-#' @details Under common adoption, the aggregate ATT is the coefficient on the
-#' treatment indicator in a regression of the time effects of every silo (from
-#' the trends data CSV files) on silo and time fixed effects, weighted by the
-#' number of observations of each silo and period. See Section 5.1 of Karim,
-#' Webb, Austin, and Strumpf (2026).
+#' @details
+#' **Staggered adoption.** For every treated silo r and every period t from its
+#' treatment on, ATT(r,t) is the change in the silo's outcome since the period
+#' before treatment, minus the average change of its control silos. The
+#' subaggregate ATTs chosen with `agg` are averages of ATT(r,t)'s, and the
+#' aggregate ATT is an average of the subaggregate ATTs. See Karim, Webb, Austin,
+#' and Strumpf (2026) and Karim and Webb (2026).
 #'
-#' The jackknife leaves out one silo at a time and is centered at the mean of
-#' the resulting estimates. It needs at least two treated and two control silos.
-#' The randomization inference p-value is the share of assignments of the
-#' treatment times (counting the actual one) with an estimate at least as large
-#' as the actual estimate in absolute value (MacKinnon and Webb, 2020). It is
-#' kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
+#' **Common adoption.** The aggregate ATT is the coefficient on the treatment
+#' indicator in a regression of the time effects of every silo (from the trends
+#' data CSV files) on silo and time fixed effects, weighted by the number of
+#' observations of each silo and period. See Section 5.1 of Karim, Webb, Austin,
+#' and Strumpf (2026). This is also used under staggered adoption if all silos
+#' for which an ATT can be computed have the same treatment time.
+#'
+#' **Implementation.** `"blended"` uses the filled diff df CSV files, where the
+#' effects of the covariates are estimated separately for every pair of periods.
+#' `"region"` uses the trends data CSV files, where every silo has one effect per
+#' covariate for all periods. Both are the same without covariates and under
+#' common adoption. The results of `"region"` are those of the \pkg{didintR}
+#' package with `ccc = "region"`.
+#'
+#' **Inference.** The jackknife leaves out one silo at a time and is centered at
+#' the mean of the resulting estimates. It needs at least two treated and two
+#' control silos. The randomization inference p-value is the share of assignments
+#' of the treatment times (counting the actual one) with an estimate at least as
+#' large as the actual estimate in absolute value (MacKinnon and Webb, 2020). It
+#' is kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
+#' The standard error of a single ATT(r,t) is not defined for `"hc2"`, `"hc3"`,
+#' and `"hc4"`.
 #'
 #' @param dir_path A character specifying the filepath to the folder containing
 #'  all of the filled diff df and trends data CSV files.
-#' @param agg A character which specifies the aggregation methodology for
-#'  computing the aggregate ATT in the case of staggered adoption.
-#'  Options are: `"silo"`, `"g"`, `"gt"`, `"sgt"`, `"time"`, `"none"`.
-#'  Defaults to `"g"`. `"silo"` computes a subaggregate ATT for each silo,
-#'  `"g"` computes a subaggregate ATT for each unique treatment time,
-#'  `"gt"` computes a subaggregate ATT for each unique treatment time
-#'  & post-treatment period pair, `"sgt"` computes a subaggregate ATT
-#'  for each treatment time & post-treatment pair, separated by silo, `"time"`
-#'  computes subaggregate ATTs for grouped by time since treatment, and `"none"`
-#'  does not compute any subaggregate ATTs, but rather computes an aggregate ATT
-#'  directly from the differences. Under common adoption, only the aggregate
-#'  ATT is computed.
+#' @param agg A character which specifies how the ATTs are aggregated in the
+#'  case of staggered adoption. Defaults to `"cohort"`. The options and their
+#'  subaggregate ATTs are:
+#'  * `"cohort"`: one for each treatment time.
+#'  * `"region"`: one for each treated silo.
+#'  * `"simple"`: one for each treatment time and period.
+#'  * `"rgt"`: one for each treated silo and period, i.e. the ATT(r,t)'s.
+#'  * `"time"`: one for each number of periods since treatment.
+#'  * `"calendar"`: one for each period.
+#'  * `"policy"`: none, but one ATT for each policy (see `treated_policies`).
+#'  * `"policy_cohort"`, `"policy_gt"`, `"policy_time"`, `"policy_calendar"`: one
+#'    ATT for each policy, with the subaggregate ATTs of `"cohort"`, `"simple"`,
+#'    `"time"`, and `"calendar"` within each policy.
+#'
+#'  Under common adoption, there are no subaggregate ATTs. The policy options
+#'  then all give one ATT for each policy.
 #' @param weights A string, determines which of the weighting methodologies
 #'  should be used. Options are: `"none"`, `"diff"`, `"att"`, or `"both"`.
-#'  Defaults to `"both"`. If `NULL`, uses the weighting choice specified in the
-#'  CSV files. Under common adoption, every option other than
-#'  `"none"` weights by the number of observations of each silo and period.
+#'  Defaults to `"both"`. `"diff"` weights the control silos of each ATT(r,t) by
+#'  their numbers of observations, `"att"` weights the ATT(r,t)'s by the numbers
+#'  of treated observations, and `"both"` does both. If `NULL`, uses the
+#'  weighting choice specified in the CSV files. Under common adoption, every
+#'  option other than `"none"` weights by the number of observations of each silo
+#'  and period.
 #' @param covariates A logical value (either `TRUE` or `FALSE`) which specifies
-#'  whether to use the `diff_estimate` column or the `diff_estimate_covariates`
-#'  column from the filled diff df CSV files when computing ATTs. Under common
-#'  adoption, it selects the `mean_outcome` or the `lambda_covariates` column
-#'  of the trends data CSV files instead.
+#'  whether to use the estimates that adjust for the covariates. Defaults to
+#'  `FALSE`.
 #' @param omit A character vector of silos to omit. Defaults to `NULL`.
 #' @param only A character vector of silos to include. Defaults to `NULL`.
-#' @param notyet A logical value which declares if the not-yet-treated
-#'  differences from treated silos should be used as controls when computing
-#'  relevant sub-aggregate ATTs. Defaults to `FALSE`.
+#' @param notyet A logical value which declares if silos that are treated later
+#'  should be used as controls before their treatment, in addition to the
+#'  never-treated silos. Defaults to `FALSE`.
 #' @param nperm Number of random permutations of treatment assignment to use
 #'  when calculating the randomization inference p-value. Defaults to `999`. If
 #'  there are fewer, all of them are used.
@@ -63,9 +84,24 @@
 #' @param ri_kernel_cutoff The randomization inference p-values are
 #'  kernel-smoothed if fewer than this number of permutations are used. Defaults
 #'  to `99`. Use `NULL`, `FALSE` or `0` for no smoothing.
+#' @param implementation Either `"blended"` or `"region"` (see Details). Defaults
+#'  to `NULL`, which uses the choice made in [create_diff_df()] (the first one if
+#'  both were chosen).
+#' @param treated_policies For the policy options of `agg`: a vector with the
+#'  policy of every treated silo, named by the silos, e.g.
+#'  `c("71" = "A", "58" = "B")`.
+#' @param combine_policies A logical value. For the policy options of `agg`,
+#'  `TRUE` also computes a pooled ATT, the average of the ATTs of the policies.
+#'  Defaults to `FALSE`.
+#' @param policy_weighting The weights of the policies in the pooled ATT:
+#'  `"equal"` (default), `"treated_obs"` (the numbers of treated observations),
+#'  `"treated_cells"` (the numbers of ATT(r,t)'s), or `"treated_regions"` (the
+#'  numbers of treated silos).
 #'
 #' @returns An UnDiDObj with S3 methods of `summary()`, `plot()`,
-#'  `print()`, and `coef()`.
+#'  `print()`, and `coef()`. It is a list with the aggregate results (`$agg`),
+#'  the subaggregate results (`$sub`), the ATT(r,t)'s (`$att_rt`), the data that
+#'  were used (`$diff` and `$trends`), and the settings (`$specs`).
 #'
 #' @examples
 #'
@@ -73,7 +109,7 @@
 #' dir <- system.file("extdata/staggered", package = "undidR")
 #' \donttest{
 #'    # Recommended: nperm >= 399 for reasonable precision
-#'    result <- undid_stage_three(dir, agg = "g", nperm = 399)
+#'    result <- undid_stage_three(dir, agg = "cohort", nperm = 399)
 #'
 #'    # View the summary of results
 #'    summary(result)
@@ -84,21 +120,23 @@
 #'    # View the event study plot
 #'    plot(result, event = TRUE)
 #' }
-#' @importFrom stats pt qt pnorm sd runif
-#' @importFrom grDevices colorRampPalette adjustcolor
-#' @importFrom graphics plot lines segments abline legend axis
+#' @importFrom stats ave na.omit pnorm pt runif sd
 #' @export
-undid_stage_three <- function(dir_path, agg = "g", weights = "both",
+undid_stage_three <- function(dir_path, agg = "cohort", weights = "both",
                               covariates = FALSE, notyet = FALSE,
                               nperm = 999, verbose = 500,
                               check_anon_size = FALSE, hc = "hc1",
-                              only = NULL, omit = NULL, ri_kernel_cutoff = 99) {
+                              only = NULL, omit = NULL, ri_kernel_cutoff = 99,
+                              implementation = NULL, treated_policies = NULL,
+                              combine_policies = FALSE,
+                              policy_weighting = "equal") {
 
   # Check logical args
   args <- list(
     notyet = notyet,
     covariates = covariates,
-    check_anon_size = check_anon_size
+    check_anon_size = check_anon_size,
+    combine_policies = combine_policies
   )
   for (arg_name in names(args)) {
     args[[arg_name]] <- args[[arg_name]][1]
@@ -108,7 +146,7 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
   }
   notyet <- args$notyet
   covariates <- args$covariates
-  check_anon_size <- args$check_anon_size
+  combine_policies <- args$combine_policies
 
   # Check verbose
   if (!is.null(verbose) &&
@@ -116,15 +154,19 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
     stop("'verbose' must be a number of at least 1 or NULL.")
   }
 
-  # Define agg options
-  agg_options <- c("silo", "g", "gt", "sgt", "time", "none")
-  agg <- trimws(tolower(agg[1]))
-  if (!agg %in% agg_options) {
-    stop(paste("'agg' must be one of:", paste(agg_options, collapse = ", ")))
-  }
-
-  # Check ri_kernel_cutoff
+  agg <- .parse_agg(agg)
   ri_kernel_cutoff <- .parse_ri_kernel_cutoff(ri_kernel_cutoff)
+  if (!is.null(implementation)) {
+    implementation <- .check_option(implementation, "implementation",
+                                    c("blended", "region"))
+  }
+  policy_weighting <- .check_option(
+    policy_weighting, "policy_weighting",
+    c("equal", "treated_obs", "treated_cells", "treated_regions")
+  )
+  if (!combine_policies && policy_weighting != "equal") {
+    stop("'policy_weighting' only applies when 'combine_policies = TRUE'.")
+  }
 
   # Check nperm
   nperm <- nperm[1]
@@ -158,16 +200,15 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
     stop("'omit' must be NULL or a character value.")
   }
 
-  # Read in and combine the CSV files. Under common adoption there are only
-  # trends data CSV files.
+  # Read in and combine the CSV files
   diff_df <- .combine_diff_data(dir_path)
   trends <- .combine_trends_data(dir_path, covariates)
-  common_adoption <- is.null(diff_df)
-  if (common_adoption && !"weights" %in% names(trends)) {
-    stop(paste0("No filled diff df CSV files found in: ", dir_path,
-                "\nOnly for common adoption are the trends data CSV files ",
-                "enough, and those need to come from this version of undidR."))
+  if (is.null(diff_df) && is.null(trends)) {
+    stop(paste("No filled diff df or trends data CSV files found in:",
+               dir_path))
   }
+  treated_silos <- unique(c(diff_df$silo_name[diff_df$treat == 1],
+                            trends$silo_name[!is.na(trends$treatment_date)]))
   if (!is.null(only)) {
     diff_df <- diff_df[diff_df$silo_name %in% only, ]
     trends <- trends[trends$silo_name %in% only, ]
@@ -176,209 +217,217 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
     diff_df <- diff_df[!diff_df$silo_name %in% omit, ]
     trends <- trends[!trends$silo_name %in% omit, ]
   }
-  if (nrow(if (common_adoption) trends else diff_df) == 0) {
+  if (max(nrow(diff_df), nrow(trends)) == 0) {
     stop("No data remaining after applying 'only'/'omit' filters. ",
          "Check that the silo names match those in the data.")
   }
-  if ("diff_times" %in% names(diff_df)) {
+  if (!is.null(diff_df)) {
     diff_df <- diff_df[order(diff_df$gvar, diff_df$t), ]
   }
 
-  # Get weighting option
-  weight_options <- c("none", "diff", "att", "both")
-  if (is.null(weights)) {
-    weights <- if (common_adoption) trends$weights[1] else diff_df$weights[1]
+  # Which estimates of the silos to use. Under common adoption, there are only
+  # the trends data.
+  source <- if (is.null(trends)) diff_df else trends
+  listed <- strsplit(na.omit(c(source$implementation, "blended"))[1],
+                     ";")[[1]]
+  if (is.null(implementation)) {
+    implementation <- listed[1]
   }
-  weights <- trimws(tolower(weights[1]))
-  if (!weights %in% weight_options) {
-    stop(paste("'weights' must be one of:",
-               paste(weight_options, collapse = ", ")))
-  }
-  # Check agg
-  if (common_adoption) {
-    if (agg %in% c("silo", "sgt")) {
-      warning(paste("Only the aggregate ATT is computed for common adoption.",
-                    "Setting 'agg = none'."))
+  one_treatment_time <-
+    length(unique(na.omit(trends$treatment_date))) <= 1
+  use_trends <- is.null(diff_df) || implementation == "region"
+  if (use_trends) {
+    .check_trends(trends, covariates, dir_path)
+    if (implementation == "blended" && !one_treatment_time) {
+      stop(paste0("No filled diff df CSV files found in: ", dir_path,
+                  "\nThey are needed for `implementation = \"blended\"`. ",
+                  "`implementation = \"region\"` only needs the trends data."))
     }
-    agg <- "none"
-  } else if (agg == "none") {
-    warning("'agg' cannot be 'none' for staggered adoption. Setting 'agg = g'")
-    agg <- "g"
+  }
+
+  # Policies, and the weights that can be used
+  by_policy <- .is_policy_agg(agg)
+  policies <- .parse_policies(treated_policies, treated_silos, by_policy)
+  pool <- if (by_policy && combine_policies) policy_weighting
+  if (is.null(weights)) {
+    weights <- source$weights[1]
+  }
+  weights <- .check_option(weights, "weights",
+                           c("none", "diff", "att", "both"))
+
+  # The differences of the silos under staggered adoption
+  prepared <- NULL
+  if (!use_trends) {
+    weights <- .available_weights(weights, diff_df)
+    needed <- c("diff",
+                if (weights %in% c("diff", "both")) "n",
+                if (weights %in% c("att", "both") ||
+                      identical(pool, "treated_obs")) "n_t")
+    prepared <- .prepare_differences(.blended_differences(diff_df, covariates),
+                                     notyet, needed)
+  } else if (!one_treatment_time) {
+    prepared <- .prepare_differences(.region_differences(trends), notyet,
+                                     c("diff", "n", "n_t"))
+  }
+  # Treated silos without an ATT are left out. If this leaves a single treatment
+  # time, it is common adoption, which needs the trends data.
+  if (!is.null(prepared) && "lambda_covariates" %in% names(trends) &&
+        length(unique(na.omit(prepared$treatment))) == 1) {
+    trends <- trends[is.na(trends$treatment_date) |
+                       trends$silo_name %in% names(prepared$treatment), ]
+    .check_trends(trends, covariates, dir_path)
+    prepared <- NULL
+  }
+
+  # Display anon size if requested
+  if (args$check_anon_size) {
+    .display_anon_size(source)
   }
 
   # Common adoption: one regression on the time effects of all silos
-  if (common_adoption) {
+  if (is.null(prepared)) {
     if (notyet) {
       warning(
         "'notyet' arg is not applicable to common treatment time setting."
       )
       notyet <- FALSE
     }
-    if (check_anon_size) {
-      .display_anon_size(trends)
+    agg <- if (by_policy) "policy" else "none"
+    cells <- .common_adoption_cells(trends, weights, policies)
+    results <- .common_adoption_compute(trends, cells, by_policy, pool, nperm,
+                                        hc, ri_kernel_cutoff)
+  } else {
+    if (agg == "none") {
+      warning(paste("'agg' cannot be 'none' for staggered adoption.",
+                    "Setting 'agg = cohort'."))
+      agg <- "cohort"
     }
-    prepared <- .common_adoption_cells(trends, covariates, weights)
-    results <- .common_adoption_compute(trends, prepared$cells, covariates,
-                                        nperm, hc, ri_kernel_cutoff)
-    return(create_undid_object(results, prepared$weights, agg, covariates,
-                               notyet, hc, diff_df, trends))
+    results <- .staggered_compute(prepared, agg, weights, hc, notyet, nperm,
+                                  ri_kernel_cutoff, verbose, policies, pool,
+                                  source$date_format[1])
   }
 
-  if (weights %in% c("att", "both")) {
-    if (all(is.na(diff_df$n_t))) {
-      warning(
-        paste(
-          "Selected weights require values for n_t but",
-          "all n_t values are missing. Setting `weights=\"diff\"`."
-        )
-      )
-      weights <- "diff"
-    }
+  specs <- list(
+    period = source$freq[1],
+    start_date = NA_character_,
+    end_date = NA_character_,
+    nperm = results$nperm,
+    notyet = notyet,
+    covariates = if (covariates) {
+      paste(strsplit(source$covariates[1], ";")[[1]], collapse = ", ")
+    } else {
+      "none"
+    },
+    weighting = weights,
+    hc = hc,
+    agg = agg,
+    adoption = if (is.null(prepared)) "common" else "staggered",
+    implementation = implementation,
+    combine_policies = !is.null(pool),
+    policy_weighting = policy_weighting
+  )
+  dates <- if (is.null(trends)) {
+    c(diff_df$start_time[1], diff_df$end_time[1])
+  } else {
+    range(trends$time)
   }
-  if (weights %in% c("diff", "both")) {
-    if (all(is.na(diff_df$n_t))) {
-      warning(
-        paste(
-          "Selected weights require values for n but",
-          "all n values are missing. Setting `weights=\"none\"`."
-        )
-      )
-      weights <- "none"
-    }
-  }
+  specs[c("start_date", "end_date")] <- as.list(
+    .parse_date_to_string(dates, source$date_format[1])
+  )
+  trends$var <- NULL
+  out <- list(
+    agg = results$agg, sub = results$sub, att_rt = results$att_rt,
+    diff = if (!use_trends) diff_df, trends = trends, specs = specs,
+    group_title = if (agg != "none") .agg_options[[agg]]$title
+  )
+  class(out) <- "UnDiDObj"
+  return(out)
+}
 
-  if (covariates == FALSE) {
-    diff_df$y <- diff_df$diff_estimate
-    diff_df$y_var <- diff_df$diff_var
-    diff_label <- "diff_estimate"
-  } else if (covariates == TRUE) {
-    diff_df$y <- diff_df$diff_estimate_covariates
-    diff_df$y_var <- diff_df$diff_var_covariates
-    diff_label <- "diff_estimate_covariates"
+#' @keywords internal
+#' Checks the `agg` argument
+.parse_agg <- function(agg) {
+  agg <- trimws(tolower(agg[1]))
+  # Names used before version 4.0.0
+  earlier <- c(g = "cohort", gt = "simple", silo = "region", sgt = "rgt")
+  if (agg %in% names(earlier)) {
+    agg <- earlier[[agg]]
   }
+  if (agg == "none") {
+    return(agg)
+  }
+  return(.check_option(agg, "agg", names(.agg_options)))
+}
 
-  # Check if notyet is enabled and make the appropriate adjustments
-  if (("diff_times" %in% names(diff_df)) && (notyet)) {
-    treatdf <- unique(diff_df[diff_df$treat == 1, c("silo_name", "gvar")])
-    treatment_times <- treatdf$gvar
-    treated_states <- treatdf$silo_name
-    for (i in seq_along(treatment_times)) {
-      gvar <- treatment_times[i]
-      s <- treated_states[i]
-      mask <- diff_df$treat == -1 & diff_df$silo_name == s & diff_df$t < gvar
-      diff_df$treat[mask] <- 0
-    }
+#' @keywords internal
+#' The policy of every treated silo, as a vector named by the silos. Without
+#' `treated_policies` all have the same policy.
+.parse_policies <- function(treated_policies, treated_silos, by_policy) {
+  policies <- structure(rep("1", length(treated_silos)), names = treated_silos)
+  if (is.null(treated_policies) || !by_policy) {
+    return(policies)
   }
+  given <- names(treated_policies)
+  if (is.null(given) || any(given == "") || anyDuplicated(given) > 0) {
+    stop(paste("'treated_policies' must have one policy per treated silo,",
+               "named by the silos, e.g. c(\"71\" = \"A\", \"58\" = \"B\")."))
+  }
+  labels <- trimws(as.character(treated_policies))
+  unknown <- setdiff(given, treated_silos)
+  if (length(unknown) > 0) {
+    stop(paste("'treated_policies' names silos that are not treated silos in",
+               "the data:", paste(unknown, collapse = ", ")))
+  }
+  policies[] <- labels[match(treated_silos, given)]
+  without <- is.na(policies) | policies == ""
+  if (any(without)) {
+    stop(paste("'treated_policies' has no policy for the following treated",
+               "silos:", paste(treated_silos[without], collapse = ", ")))
+  }
+  return(policies)
+}
 
-  # Do check for missing values
-  any_missing_y <- sum(is.na(diff_df$y))
-  any_missing_n <- "n/a"
-  any_missing_n_t <- "n/a"
-  if (weights %in% c("diff", "both")) {
-    any_missing_n <- sum(is.na(diff_df$n))
+#' @keywords internal
+#' Checks that the trends data have what the estimates need
+.check_trends <- function(trends, covariates, dir_path) {
+  if (is.null(trends) || !"lambda_covariates" %in% names(trends)) {
+    stop(paste0("The trends data CSV files in ", dir_path, " are missing or ",
+                "come from an earlier version of undidR.\nThe silos need to ",
+                "run `undid_stage_two()` with this version."))
   }
-  if (weights %in% c("att", "both")) {
-    any_missing_n_t <- sum(is.na(diff_df$n_t))
-  }
-  if (any_missing_y > 0 ||
-        (is.numeric(any_missing_n) && any_missing_n > 0) ||
-        (is.numeric(any_missing_n_t) && any_missing_n_t > 0)) {
-    warning(paste0("Missing value count for ", diff_label, ":", any_missing_y,
-                   "\nMissing value count for n: ", any_missing_n,
-                   "\nMissing value count for n_t: ", any_missing_n_t,
-                   "\nDropping rows with missing values."))
-    diff_df <- diff_df[!is.na(diff_df$y), ]
-    if ((weights %in% c("diff", "both")) && (any_missing_n > 0)) {
-      diff_df <- diff_df[!is.na(diff_df$n), ]
-    }
-    if ((weights %in% c("att", "both")) && (any_missing_n_t > 0)) {
-      diff_df <- diff_df[!is.na(diff_df$n_t), ]
-    }
-    # Ensure there are enough gt values to actually compute something
-    if ("diff_times" %in% names(diff_df)) {
-      gt_values <- unique(diff_df$gt[diff_df$treat %in% c(0, 1)])
-      valid_gt <- sapply(gt_values, function(g) {
-        subset_data <- diff_df[diff_df$gt == g & diff_df$treat %in% c(0, 1), ]
-        any(subset_data$treat == 1) && any(subset_data$treat == 0)
-      })
-      valid_gt <- gt_values[valid_gt]
-      diff_df <- diff_df[diff_df$gt %in% valid_gt, ]
-    }
-    if (nrow(diff_df) == 0) {
-      stop(paste(
-        "Not enough differences to compute anything after dropping rows",
-        "with missing values."
-      ))
-    }
-  }
-
-  # Do check to see that there are enough differences for RI
-  randomize <- TRUE
-  if ("diff_times" %in% names(diff_df)) {
-    states <- unique(diff_df$silo_name)
-    gts <- unique(diff_df$gt)
-    valid_states <- sapply(states, function(s) {
-      state_gts <- unique(diff_df$gt[diff_df$silo_name == s])
-      all(gts %in% state_gts)
-    })
-    bad_states <- states[!valid_states]
-    if (length(bad_states) > 0) {
-      randomize <- FALSE
-      warning(paste(
-        "The following states are missing differences for gt values required",
-        " for randomization inference:\n", paste(bad_states, collapse = ", ")
-      ))
+  if (covariates) {
+    has_lambda <- unique(trends$silo_name[!is.na(trends$lambda_covariates)])
+    without <- setdiff(trends$silo_name, has_lambda)
+    if (length(without) > 0) {
+      stop(paste("No values of `lambda_covariates` found in the trends data",
+                 "of:", paste(without, collapse = ", "),
+                 "\nThese silos need to run `undid_stage_two()` with",
+                 "covariates, or set `covariates = FALSE`."))
     }
   }
-
-  # Display anon size if requested
-  if (check_anon_size) {
-    .display_anon_size(diff_df)
+  treated <- na.omit(unique(trends$treatment_date))
+  if (!all(treated %in% trends$time)) {
+    stop(paste("No period in the trends data CSV files starts at the treatment",
+               "time.\nRerun `undid_stage_two()` with this version of undidR."))
   }
+}
 
-  # Compute
-  if (agg == "silo") {
-    iterable <- unique(diff_df[diff_df$treat == 1, "silo_name"])
-    results <- data.frame(silo_name = iterable)
-  } else if (agg == "g") {
-    iterable <- unique(diff_df[diff_df$treat == 1, "gvar"])
-    results <- data.frame(gvar = iterable)
-  } else if (agg == "gt") {
-    iterable <- unique(diff_df[diff_df$treat == 1, "gt"])
-    results <- data.frame(gvar_time = iterable)
-  } else if (agg == "sgt") {
-    diff_df <- diff_df[order(diff_df$silo_name, diff_df$gvar, diff_df$t), ]
-    diff_df$sgt <- paste0(diff_df$silo_name, ": ", diff_df$gt)
-    iterable <- unique(diff_df[diff_df$treat == 1, ]$sgt)
-    results <- data.frame(sgt = iterable)
-  } else if (agg == "time") {
-    # A bit of extra processing for time agg
-    match_to_these_dates <- seq.Date(
-      from = as.Date(diff_df$start_time[1],
-                     origin = "1970-01-01"),
-      to = as.Date(diff_df$end_time[1],
-                   origin = "1970-01-01"),
-      by = diff_df$freq[1]
-    )
-    ordered_t <- match_to_these_dates
-    t_period <- match(as.Date(diff_df$t, origin = "1970-01-01"), ordered_t)
-    treated_time_period <- match(as.Date(diff_df$gvar, origin = "1970-01-01"),
-                                 ordered_t)
-    diff_df$time_since_treatment <- t_period - treated_time_period
-    iterable <- sort(
-      unique(diff_df[diff_df$treat == 1, "time_since_treatment"])
-    )
-    results <- data.frame(time_since_treatment = iterable)
+#' @keywords internal
+#' The weights that can be used given which numbers of observations are in the
+#' filled diff df CSV files
+.available_weights <- function(weights, diff_df) {
+  levels <- list(none = character(), diff = "n", att = "n_t",
+                 both = c("n", "n_t"))
+  has <- c("n", "n_t")[c(!all(is.na(diff_df$n)), !all(is.na(diff_df$n_t)))]
+  possible <- intersect(levels[[weights]], has)
+  chosen <- names(levels)[vapply(levels, identical, logical(1), possible)]
+  if (chosen != weights) {
+    warning(paste0("Selected weights require values for ",
+                   paste(setdiff(levels[[weights]], has), collapse = " and "),
+                   " but all of these are missing. Setting `weights = \"",
+                   chosen, "\"`."))
   }
-  results <- .stage_three_compute(diff_df, nperm, hc, agg, iterable, results,
-                                  weights, randomize, notyet, ri_kernel_cutoff,
-                                  verbose)
-
-  results <- create_undid_object(results, weights, agg, covariates,
-                                 notyet, hc, diff_df, trends)
-
-  return(results)
-
+  return(chosen)
 }
 
 #' @keywords internal
@@ -387,113 +436,6 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
   display_anon <- unique(diff_df[, c("silo_name", "anonymize_size")])
   message("Displaying each silo's choice of anonymize_size:\n")
   print(display_anon)
-}
-
-#' @title UnDiDObj
-#'
-#' @description Objects of this class store all of the results for a given
-#' choice of aggregation, weighting, notyet, covariates (and other)
-#' specifications.
-#'
-#' @param result DataFrame of results from DiDInt.jl
-#' @param weights The weighting method that was used.
-#' @param agg The aggregation method that was used.
-#' @param covariates The covariate option that was selected.
-#' @param notyet The notyet option that was selected.
-#' @param hc The hc option that was selected.
-#' @param diff_df The dataset use to compute results. `NULL` under common
-#'  adoption, which only uses `trends`.
-#' @param trends The trends data.
-#' @return UnDiDObj with class "UnDiDObj"
-#' @keywords internal
-#' @noRd
-create_undid_object <- function(result, weights, agg, covariates,
-                                notyet, hc, diff_df, trends) {
-
-  # Select covariates?
-  if (isTRUE(covariates)) {
-    covariates <- paste(
-      strsplit(c(diff_df$covariates, trends$covariates)[1], ";")[[1]], collapse = ", "
-    )
-  } else {
-    covariates <- "none"
-  }
-
-  # Create aggregate results dataframe
-  agg_df <- data.frame(
-    att = result$agg_att[1],
-    se = result$agg_att_se[1],
-    pval = result$agg_att_pval[1],
-    ri_pval = result$agg_att_ri_pval[1],
-    jknife_se = result$agg_att_jknife_se[1],
-    jknife_pval = result$agg_att_jknife_pval[1]
-  )
-
-  group_title <- NULL
-  if (agg == "sgt") {
-    group_title <- "State: gvar;time"
-  } else if (agg == "gt") {
-    group_title <- "gvar;time"
-  } else if (agg == "time") {
-    group_title <- "Periods Post Treatment"
-  } else if (agg == "g") {
-    group_title <- "Treatment Time"
-  } else if (agg == "silo") {
-    group_title <- "Silo"
-  }
-
-  # Create sub-aggregate results dataframe if available
-  sub_df <- NULL
-  if (agg != "none") {
-    sub_df <- data.frame(
-      group = result[, 1],
-      att = result$sub_att,
-      se = result$sub_se,
-      pval = result$sub_pval,
-      ri_pval = result$sub_ri_pval,
-      jknife_se = result$sub_jknife_se,
-      jknife_pval = result$sub_jknife_pval,
-      weights = result$weights,
-      stringsAsFactors = FALSE
-    )
-  }
-
-  # First and last period
-  if (is.null(diff_df)) {
-    period <- trends$freq[1]
-    date_format <- trends$date_format[1]
-    dates <- range(trends$time)
-  } else {
-    period <- diff_df$freq[1]
-    date_format <- diff_df$date_format[1]
-    dates <- as.Date(c(diff_df$start_time[1], diff_df$end_time[1]),
-                     origin = "1970-01-01")
-  }
-
-  # Create object
-  out <- list(
-    agg = agg_df,
-    sub = sub_df,
-    diff = diff_df,
-    trends = trends,
-
-    specs = list(
-      period = period,
-      start_date = .parse_date_to_string(dates[1], date_format),
-      end_date = .parse_date_to_string(dates[2], date_format),
-      nperm = result$nperm[1],
-      notyet = notyet,
-      covariates = covariates,
-      weighting = weights,
-      hc = hc,
-      agg = agg
-    ),
-
-    group_title = group_title
-  )
-
-  class(out) <- "UnDiDObj"
-  return(out)
 }
 
 #' @title Print method for \code{UnDiDObj}
@@ -510,7 +452,12 @@ print.UnDiDObj <- function(x, level = c("agg", "sub"), ...) {
   cat(sprintf("  Covariates: %s\n", x$specs$covariates))
   cat(sprintf("  Aggregation: %s\n\n", x$specs$agg))
   if (level == "agg") {
-    cat(sprintf("  Aggregate ATT:  %.4f\n", x$agg$att[1]))
+    if (is.null(x$agg$policy)) {
+      cat(sprintf("  Aggregate ATT:  %.4f\n", x$agg$att[1]))
+    } else {
+      cat("  ATT by policy:\n")
+      cat(sprintf("  %s:  %.4f\n", x$agg$policy, x$agg$att), sep = "")
+    }
     if (!is.null(x$sub)) {
       cat(
         sprintf(
@@ -526,7 +473,7 @@ print.UnDiDObj <- function(x, level = c("agg", "sub"), ...) {
       cat("Sub-Aggregate ATTs:\n")
       cat("-------------------\n")
       sub_print <- data.frame(
-        Group = x$sub[[1]],
+        Group = x$sub$group,
         ATT = sprintf("%.4f", x$sub$att),
         stringsAsFactors = FALSE
       )
@@ -553,8 +500,10 @@ summary.UnDiDObj <- function(object, level = c("all", "agg", "sub"), ...) {
   cat("\n")
   cat(sprintf("  Weighting: %s\n", object$specs$weighting))
   cat(sprintf("  Aggregation: %s\n", object$specs$agg))
+  cat(sprintf("  Adoption: %s\n", object$specs$adoption))
   cat(sprintf("  Not-yet-treated: %s\n", object$specs$notyet))
   cat(sprintf("  Covariates: %s\n", object$specs$covariates))
+  cat(sprintf("  Implementation: %s\n", object$specs$implementation))
   cat(sprintf("  HCCME: %s\n", object$specs$hc))
   cat(sprintf("  Period Length: %s\n", object$specs$period))
   cat(sprintf("  First Period: %s\n", object$specs$start_date))
@@ -563,8 +512,11 @@ summary.UnDiDObj <- function(object, level = c("all", "agg", "sub"), ...) {
 
   if ("agg" %in% level) {
     agg_display <- object$agg
-    names(agg_display) <- c("ATT", "Std. Error", "p-value",
-                            "RI p-value", "Jackknife SE", "Jackknife p-value")
+    titles <- c(policy = "Policy", att = "ATT", se = "Std. Error",
+                pval = "p-value", ri_pval = "RI p-value",
+                jknife_se = "Jackknife SE", jknife_pval = "Jackknife p-value",
+                policy_weight = "Weight")
+    names(agg_display) <- titles[names(agg_display)]
     cat("Aggregate Results:\n")
     print(agg_display, row.names = FALSE, right = TRUE)
     cat("\n")
@@ -576,22 +528,17 @@ summary.UnDiDObj <- function(object, level = c("all", "agg", "sub"), ...) {
     } else {
       cat("Subaggregate Results:\n")
       # Print header
-      cat(sprintf("%-20s %10s %10s %10s %10s %10s %10s %10s\n",
+      width <- max(20, nchar(c(object$group_title, object$sub$group)))
+      cat(sprintf("%-*s %10s %10s %10s %10s %10s %10s %10s\n", width,
                   object$group_title, "ATT", "SE", "p-value",
                   "RI p-val", "JK SE", "JK p-val", "Weight"))
-      cat(strrep("-", 110), "\n")
+      cat(strrep("-", width + 77), "\n")
       # Print out sub-agg results
-      for (i in seq_len(nrow(object$sub))) {
-        cat(sprintf("%-20s %10.4f %10.4f %10.4f %10.4f %10.4f %10.4f %10.4f\n",
-                    object$sub[[1]][i],
-                    object$sub$att[i],
-                    object$sub$se[i],
-                    object$sub$pval[i],
-                    object$sub$ri_pval[i],
-                    object$sub$jknife_se[i],
-                    object$sub$jknife_pval[i],
-                    object$sub$weights[i]))
-      }
+      cat(sprintf("%-*s %10.4f %10.4f %10.4f %10.4f %10.4f %10.4f %10.4f\n",
+                  width, as.character(object$sub$group), object$sub$att,
+                  object$sub$se, object$sub$pval, object$sub$ri_pval,
+                  object$sub$jknife_se, object$sub$jknife_pval,
+                  object$sub$weights), sep = "")
     }
   }
   invisible(object)
@@ -603,234 +550,23 @@ summary.UnDiDObj <- function(object, level = c("all", "agg", "sub"), ...) {
 #' @param level Specify either `"agg"` or `"sub"` to view the aggregate
 #'   or sub-aggregate results.
 #' @param ... other arguments
-#' @return A data frame of coefficient estimates
+#' @return The aggregate ATT (one per policy for the policy aggregations), or a
+#'   data frame of the sub-aggregate ATTs
 #' @export
 coef.UnDiDObj <- function(object, level = c("agg", "sub"), ...) {
   level <- match.arg(level)
   if (level == "agg") {
-    return(object$agg$att)
+    if (is.null(object$agg$policy)) {
+      return(object$agg$att)
+    }
+    return(structure(object$agg$att, names = object$agg$policy))
   } else {
     if (is.null(object$sub)) {
       cat("No sub-aggregate estimates available.\n")
       return(NULL)
     } else {
-      return(data.frame(Group = object$sub[[1]],
+      return(data.frame(Group = object$sub$group,
                         ATT = object$sub$att))
-    }
-  }
-}
-
-#' @title Plot method for \code{UnDiDObj}
-#'
-#' @param x A \code{UnDiDObj} object
-#' @param event Logical. If \code{TRUE}, creates an event study plot. If
-#'   \code{FALSE} (default), creates a parallel trends plot.
-#' @param event_window Numeric vector of length 2 specifying the event window
-#'   as c(start, end). Default is \code{NULL} (use all available periods).
-#' @param ci Numeric between 0 and 1 specifying confidence level.
-#'   Default is 0.95.
-#' @param lwd Linewidth arg passed to `lines()`, `abline()`, and `segments()`.
-#'  Defaults to `1`.
-#' @param legend Keywords for indicating desired legend location. Defaults to
-#'  `"topright"`. Other options include any of the keywords used as
-#'  x in `legend(x, ...)` or `NULL` to omit a legend.
-#' @param ... other arguments passed to plot
-#' @export
-plot.UnDiDObj <- function(x, event = FALSE,
-                          event_window = NULL, ci = 0.95,
-                          lwd = 1, legend = "topright", ...) {
-  if (ci <= 0 || ci >= 1) {
-    stop("`ci` must be between 0 and 1")
-  }
-
-  trends <- x$trends
-  hc <- x$specs$hc
-  covariates <- x$specs$covariates
-  weights <- x$specs$weighting
-  trends <- trends[!is.na(trends$y), ]
-
-  if (covariates != "none") {
-    ylab <- "Average Outcome (Residualized)"
-  } else {
-    ylab <- "Average Outcome"
-  }
-
-  if (weights == "none") {
-    weights <- FALSE
-  } else {
-    weights <- TRUE
-  }
-
-  if (event) {
-    # Event study plot
-    treated <- trends[!is.na(trends$time_since_treatment), ]
-
-    # Apply event window if specified
-    if (!is.null(event_window)) {
-      if (length(event_window) != 2) {
-        stop("`event_window` must be a numeric vector of length 2")
-      }
-      treated <- treated[treated$time_since_treatment >= event_window[1] &
-                           treated$time_since_treatment <= event_window[2], ]
-      if (nrow(treated) == 0) stop("No obs. after applying 'event_window'.")
-    }
-
-    # Check if weights should be used
-    if (all(is.na(trends$n)) && weights) {
-      warning("'n' is missing. Setting 'weights = FALSE'.")
-      weights <- FALSE
-    }
-
-    if (weights) {
-      treated <- treated[!is.na(treated$n), ]
-      if (nrow(treated) == 0) stop("No obs. after dropping missing 'n' values.")
-    }
-
-    # Calculate weighted means and standard errors by time since treatment
-    event_times <- sort(unique(treated$time_since_treatment))
-    event_data <- data.frame(
-      time_since_treatment = event_times,
-      y = NA,
-      se = NA,
-      ci_lower = NA,
-      ci_upper = NA
-    )
-    for (i in seq_along(event_times)) {
-      et <- event_times[i]
-      et_data <- treated[treated$time_since_treatment == et, ]
-
-      if (weights) {
-        total_n <- sum(et_data$n)
-        w <- et_data$n / total_n
-      } else {
-        w <- NULL
-      }
-      x_mat <- as.matrix(rep(1, nrow(et_data)))
-      y <- as.vector(et_data$y)
-      reg <- .regress(x_mat, y, w = w, hc = hc) #nolint
-      event_data$y[i] <- reg$beta_hat[1]
-      event_data$se[i] <- reg$beta_hat_se[1]
-      df <- nrow(et_data) - 1
-      if (df > 0) {
-        t_crit <- qt(1 - (1 - ci) / 2, df)
-      } else {
-        t_crit <- NA
-      }
-      event_data$ci_lower[i] <- reg$beta_hat[1] - t_crit * reg$beta_hat_se[1]
-      event_data$ci_upper[i] <- reg$beta_hat[1] + t_crit * reg$beta_hat_se[1]
-    }
-
-    # Create plot
-    y_range <- range(c(event_data$y, event_data$ci_lower, event_data$ci_upper),
-                     na.rm = TRUE)
-
-    plot(event_data$time_since_treatment, event_data$y,
-         type = "n",
-         xlab = "Periods Since Treatment",
-         ylab = ylab,
-         ylim = y_range,
-         ...)
-
-    # Add confidence intervals if available
-    for (i in seq_len(nrow(event_data))) {
-      if (!is.na(event_data$ci_lower[i]) && !is.na(event_data$ci_upper[i])) {
-        x_pos <- event_data$time_since_treatment[i]
-
-        # Vertical line (the main CI bar)
-        segments(x_pos, event_data$ci_lower[i],
-                 x_pos, event_data$ci_upper[i],
-                 col = "skyblue", lwd = lwd / 1.2)
-
-        # Horizontal caps
-        cap_width <- 0.1
-
-        # Bottom cap
-        segments(x_pos - cap_width, event_data$ci_lower[i],
-                 x_pos + cap_width, event_data$ci_lower[i],
-                 col = "skyblue", lwd = lwd / 1.2)
-
-        # Top cap
-        segments(x_pos - cap_width, event_data$ci_upper[i],
-                 x_pos + cap_width, event_data$ci_upper[i],
-                 col = "skyblue", lwd = lwd / 1.2)
-      }
-    }
-
-    # Add points and line
-    lines(event_data$time_since_treatment, event_data$y,
-          type = "b", pch = 16, lwd = lwd)
-
-    # Add vertical line at treatment time
-    abline(v = 0, lty = 2, col = adjustcolor("red", alpha.f = 0.5),
-           lwd = lwd / 1.2)
-
-  } else {
-    # Parallel trends plot
-    silos <- unique(trends$silo_name)
-    n_silos <- length(silos)
-    colors <- c(
-      "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2",
-      "#D55E00", "#CC79A7", "#999999"
-    )
-    if (n_silos > 8) {
-      colors <- colorRampPalette(colors)(n_silos)
-    } else {
-      colors <- colors[1:n_silos]
-    }
-
-    # Get unique period-label pairs for x-axis
-    period_labels <- unique(trends[, c("period", "time_label")])
-    period_labels <- period_labels[order(period_labels$period), ]
-
-    # Initialize plot (suppress x-axis)
-    plot(NA,
-         xlim = range(trends$period),
-         ylim = range(trends$y, na.rm = TRUE),
-         xlab = "Time Period",
-         ylab = ylab,
-         xaxt = "n",  # Suppress automatic x-axis
-         ...)
-
-    # Add custom x-axis with time labels
-    axis(1, at = period_labels$period, labels = period_labels$time_label)
-
-    # Plot each silo
-    for (i in seq_along(silos)) {
-      silo_data <- trends[trends$silo_name == silos[i], ]
-      silo_data <- silo_data[order(silo_data$period), ]
-
-      # Determine line type (solid for treated, dashed for control)
-      lty <- if (silo_data$treatment_time[1] == "control") 2 else 1
-
-      lines(silo_data$period, silo_data$y,
-            col = colors[i], lwd = lwd, lty = lty)
-    }
-
-    # Add vertical lines for treatment times
-    treatment_times <- unique(
-      trends$treatment_time[trends$treatment_time != "control"]
-    )
-    if (length(treatment_times) > 0) {
-      for (tt in treatment_times) {
-        tt_date <- .parse_string_to_date(tt, trends$date_format[1])
-        tt_period <- match(as.Date(tt_date, origin = "1970-01-01"),
-                           sort(unique(trends$time)))
-        if (!is.na(tt_period)) {
-          abline(v = tt_period, lty = 3, col = "red", lwd = lwd / 1.2)
-        }
-      }
-    }
-
-    # Add legend
-    if (!is.null(legend)) {
-      legend(legend,
-             legend = silos,
-             col = colors,
-             lwd = lwd,
-             lty = ifelse(sapply(silos, function(s) {
-               trends$treatment_time[trends$silo_name == s][1] == "control"
-             }), 2, 1),
-             cex = 0.7)
     }
   }
 }
@@ -848,142 +584,18 @@ plot.UnDiDObj <- function(x, event = FALSE,
     "common_treatment_time" %in% names(diff_df)
   }, logical(1))
 
-  return(do.call(rbind, diff_dfs[!is_common]))
+  return(.bind_rows(diff_dfs[!is_common]))
 }
 
 #' @keywords internal
-#' Runs stage three calculations
-.stage_three_compute <- function(diff_df, nperm, hc, agg, iterable, results,
-                                 weights, randomize, notyet, ri_kernel_cutoff,
-                                 verbose) {
-
-  # Set up results data frame
-  results <- cbind(
-    results,
-    data.frame(
-      sub_att = NA_real_,
-      sub_se = NA_real_, sub_pval = NA_real_,
-      sub_jknife_se = NA_real_, sub_jknife_pval = NA_real_,
-      sub_ri_pval = NA_real_,
-      agg_att = NA_real_, agg_att_se = NA_real_,
-      agg_att_pval = NA_real_, agg_att_jknife_se = NA_real_,
-      agg_att_jknife_pval = NA_real_,
-      agg_att_ri_pval = NA_real_, weights = NA_real_,
-      nperm = NA_real_
-    )
-  )
-
-  # Loop through treated silos and compute results
-  for (i in seq_along(iterable)) {
-    # Create the subset
-    subgroup <- iterable[i]
-    mask <- .stage_three_mask(agg, diff_df, subgroup)
-    subset <- diff_df[mask, ]
-    x <- cbind(1, subset$treat)
-    y <- subset$y
-
-    # Add dummies for time since treatment aggregation
-    if (agg == "time") {
-      for (gvar in unique(subset$gvar)) {
-        x <- cbind(x, as.numeric(subset$gvar == gvar))
-      }
-      rank <- qr(x)$rank
-      ncolx <- ncol(x)
-      while ((rank < ncolx) && (ncolx >= 4)) {
-        x <- x[, c(1, 2, seq(ncolx, 4, -1))]
-        ncolx <- ncol(x)
-        rank <- qr(x)$rank
-      }
-      if (rank < ncolx) {
-        x <- x[, c(1, 2)]
-      }
-    }
-
-    # Record weights
-    w <- NULL
-    if (weights %in% c("diff", "both")) {
-      w <- subset$n
-      w <- w / sum(w, na.rm = TRUE)
-    }
-    if (weights %in% c("att", "both")) {
-      results$weights[i] <- sum(subset[subset$treat == 1, ]$n_t)
-    }
-
-    # Run regression, store results
-    reg <- .regress(x, y, w = w, hc = hc)  # nolint: object_usage_linter
-
-    # Check for edge case
-    if ((is.na(reg$beta_hat_se)) && (length(y) == 2) &&
-          (hc == "hc1") && (agg != "time")) {
-      reg$beta_hat_se <- sqrt(sum(subset$y_var))
-    }
-    results$sub_att[i] <- reg$beta_hat
-    results$sub_se[i] <- reg$beta_hat_se
-    results$sub_pval[i] <- reg$beta_hat_pval
-
-  }
-
-  # Decide whether to use weights for aggregate ATT
-  w <- NULL
-  if (weights %in% c("att", "both")) {
-    w <- results$weights
-    w <- w / sum(w, na.rm = TRUE)
-    results$weights <- w
-  }
-
-  # Run aggregate regression
-  n <- nrow(results)
-  reg <- .regress(rep(1, n), results$sub_att, w = w, hc = hc)  # nolint: object_usage_linter
-  results$agg_att[1] <- reg$beta_hat
-  results$agg_att_se[1] <- reg$beta_hat_se
-  results$agg_att_pval[1] <- reg$beta_hat_pval
-
-  # Now do randomization inference and jackknife procedure
-  data <- .staggered_inference_data(diff_df, agg, weights, iterable)
-  results <- .staggered_jackknife(results, data, agg, weights)
-  if (randomize) {
-    results <- .staggered_ri(results, data, weights, notyet, nperm,
-                             ri_kernel_cutoff, verbose)
-  }
-
-  # Convert gvar to string for display purposes
-  if (agg == "g") {
-    results$gvar <- .parse_date_to_string(
-      as.Date(results$gvar, origin = "1970-01-01"),
-      diff_df$date_format[1]
-    )
-  }
-
-  return(results)
-
-}
-
-#' @keywords internal
-#' Create the mask for computing subaggregate ATTs
-.stage_three_mask <- function(agg, diff_df, subgroup) {
-
-  if (agg == "silo") {
-    treated_mask <- diff_df$silo_name == subgroup & diff_df$treat == 1
-    gvar_treated <- diff_df[treated_mask, "gvar"][1]
-    control_mask <- diff_df$treat == 0 & diff_df$gvar == gvar_treated
-    mask <- treated_mask | control_mask
-  } else if (agg == "g") {
-    mask <- diff_df$treat != -1 & diff_df$gvar == subgroup
-  } else if (agg == "gt") {
-    mask <- diff_df$treat != -1 & diff_df$gt == subgroup
-  } else if (agg == "sgt") {
-    gvar <- unique(diff_df[diff_df$sgt == subgroup, ]$gvar)[1]
-    time <- unique(diff_df[diff_df$sgt == subgroup, ]$t)[1]
-    silo <- unique(diff_df[diff_df$sgt == subgroup, ]$silo_name)[1]
-    mask <- diff_df$treat != -1 &
-      diff_df$gvar == gvar & diff_df$t == time &
-      (diff_df$silo_name == silo | diff_df$treat == 0)
-  } else if (agg == "time") {
-    mask <- diff_df$time_since_treatment == subgroup &
-      diff_df$treat != -1
-  }
-  mask <- mask & diff_df$treat != -1
-  return(mask)
+#' Combines data frames, with `NA` for the columns that some do not have, as is
+#' the case for files from earlier versions
+.bind_rows <- function(data_frames) {
+  columns <- unique(unlist(lapply(data_frames, names)))
+  return(do.call(rbind, lapply(data_frames, function(df) {
+    df[setdiff(columns, names(df))] <- NA
+    df[columns]
+  })))
 }
 
 #' @keywords internal
@@ -994,62 +606,44 @@ plot.UnDiDObj <- function(x, event = FALSE,
                       pattern = "^trends_data_.*\\.csv$", full.names = TRUE)
   if (length(files) == 0) return(NULL)
 
-  # Some columns are only in common adoption files, and not in those from
-  # earlier versions
-  trends <- lapply(files, read.csv)
-  columns <- unique(unlist(lapply(trends, names)))
-  trends <- do.call(rbind, lapply(trends, function(trends_data) {
-    trends_data[setdiff(columns, names(trends_data))] <- NA
-    trends_data[columns]
-  }))
+  trends <- .bind_rows(lapply(files, read.csv))
+  date_format <- trends$date_format[1]
   trends$silo_name <- as.character(trends$silo_name)
   trends$treatment_time <- as.character(trends$treatment_time)
   trends$time_label <- as.character(trends$time)
-  trends$time <- mapply(.parse_string_to_date,
-                        as.character(trends$time),
-                        trends$date_format)
-  trends$time <- as.Date(trends$time, origin = "1970-01-01")
-
-
-  if (identical(covariates, TRUE)) {
-    trends$y <- trends$mean_outcome_residualized
-  } else if (identical(covariates, FALSE)) {
-    trends$y <- trends$mean_outcome
-  } else {
-    stop("`covariates` must be set to either `TRUE` or `FALSE`")
-  }
+  trends$time <- .parse_dates(trends$time, date_format)
+  treated <- trends$treatment_time != "control"
+  trends$treatment_date <- as.Date(NA)
+  trends$treatment_date[treated] <- .parse_dates(trends$treatment_time[treated],
+                                                 date_format)
 
   # Do conversion from Julia missing to R NA if necessary
-  numeric_cols <- intersect(c("y", "n", "mean_outcome", "lambda_covariates",
-                              "diff_var", "diff_var_covariates"),
-                            names(trends))
+  numeric_cols <- intersect(c("n", "mean_outcome", "lambda_covariates",
+                              "mean_outcome_residualized", "diff_var",
+                              "diff_var_covariates"), names(trends))
   for (col_name in numeric_cols) {
     trends[[col_name]][trends[[col_name]] %in% c("missing", "NA")] <- NA
     trends[[col_name]] <- as.numeric(trends[[col_name]])
   }
 
+  # The silos' time effects, and the variance of their differences. Files from
+  # earlier versions only have `mean_outcome_residualized`, which is only used
+  # in plots.
+  trends$y <- if (!covariates) {
+    trends$mean_outcome
+  } else if ("lambda_covariates" %in% names(trends)) {
+    trends$lambda_covariates
+  } else {
+    trends$mean_outcome_residualized
+  }
+  var <- trends[[if (covariates) "diff_var_covariates" else "diff_var"]]
+  trends$var <- if (is.null(var)) NA_real_ else var
+
   # Convert time to period index
   ordered_t <- sort(unique(trends$time))
-  t_period <- match(trends$time, ordered_t)
-  trends$period <- t_period
-  trends$time_since_treatment <- sapply(seq_len(nrow(trends)), function(i) {
-    if (trends$treatment_time[i] == "control") {
-      return(NA)
-    }
-
-    treatment_date <- .parse_string_to_date(
-      trends$treatment_time[i],
-      trends$date_format[i]
-    )
-
-    return(
-      trends$period[i] - match(
-        as.Date(treatment_date, origin = "1970-01-01"),
-        ordered_t
-      )
-    )
-  })
+  trends$period <- match(trends$time, ordered_t)
+  trends$time_since_treatment <- trends$period -
+    match(trends$treatment_date, ordered_t)
 
   return(trends)
-
 }

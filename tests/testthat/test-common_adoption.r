@@ -156,20 +156,21 @@ test_that("two silos and two periods use the variances of the differences", {
   expect_true(is.na(result$agg$jknife_se))
 })
 
-test_that("periods are counted from a treatment time between two periods", {
-  # Quarterly dates, yearly periods, treatment in July 2002
+test_that("a treatment time between two periods", {
+  # Quarterly dates, yearly periods, treatment in July 2002: the observations
+  # from July 2002 on belong to 2003, which is the first treated period
   dates <- as.character(seq(as.Date("2000-01-01"), as.Date("2004-10-01"),
                             by = "quarter"))
   silos <- simulate_silos(4, 2, dates)
   dir <- run_silos(silos, 2, "2000-01-01", "2004-12-31", "2002-07-01",
                    date_format = "yyyy-mm-dd")
   result <- suppressWarnings(undid_stage_three(dir))
-  starts <- c("2000-01-01", "2000-07-01", "2001-07-01", "2002-07-01",
-              "2003-07-01", "2004-07-01")
-  expect_equal(sort(unique(result$trends$time_label)), starts)
+  expect_equal(sort(unique(result$trends$time_label)),
+               paste0(2000:2004, "-01-01"))
 
   pooled <- do.call(rbind, Map(cbind, silos, silo = names(silos)))
-  pooled$period <- factor(findInterval(as.Date(pooled$time), as.Date(starts)))
+  pooled$period <- substr(pooled$time, 1, 4)
+  pooled$period[pooled$time >= "2002-07-01" & pooled$period == "2002"] <- "2003"
   pooled$d <- as.numeric(pooled$silo %in% c("s1", "s2") &
                            pooled$time >= "2002-07-01")
   expect_equal(result$agg$att,
@@ -213,7 +214,8 @@ test_that("stage three only needs the trends data for common adoption", {
 test_that("trends data alone are not enough for staggered adoption", {
   dir <- tempfile("staggered_")
   dir.create(dir)
-  expect_error(undid_stage_three(dir), "No filled diff df CSV files found")
+  expect_error(undid_stage_three(dir),
+               "No filled diff df or trends data CSV files found")
   files <- list.files(system.file("extdata/staggered", package = "undidR"),
                       "^trends_data", full.names = TRUE)
   file.copy(files, dir)
@@ -233,18 +235,4 @@ test_that("the jackknife p-value has one degree of freedom less than silos", {
                sqrt(sum((jack - mean(jack))^2) * 4 / 5))
   expect_equal(result$agg$jknife_pval,
                2 * pt(-abs(result$agg$att / result$agg$jknife_se), 4))
-})
-
-test_that("covariates that are constant within periods or collinear are left
-          out of the time effects", {
-  silo <- simulate_silos(1, 1, as.character(2000:2003))[[1]]
-  names(silo)[names(silo) == "y"] <- "outcome"
-  silo$trend <- match(silo$time, unique(silo$time)) * 1000
-  silo$x3 <- 2 * silo$x1 + 5
-  periods <- as.character(2000:2003)
-  fit <- lm(outcome ~ 0 + time + x1, silo)
-  expect_equal(.time_effects(silo, c("trend", "x1", "x3"), periods),
-               unname(coef(fit)[1:4]))
-  expect_equal(.time_effects(silo, "trend", periods),
-               as.vector(tapply(silo$outcome, silo$time, mean)))
 })

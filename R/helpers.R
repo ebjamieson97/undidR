@@ -66,6 +66,28 @@
 }
 
 #' @keywords internal
+#' Converts a vector of strings to dates, parsing every distinct string once
+.parse_dates <- function(strings, date_format) {
+  strings <- as.character(strings)
+  distinct <- unique(strings)
+  dates <- vapply(distinct, .parse_string_to_date, numeric(1),
+                  date_format = date_format)
+  return(as.Date(unname(dates)[match(strings, distinct)],
+                 origin = "1970-01-01"))
+}
+
+#' @keywords internal
+#' Checks an argument that is one of several options
+.check_option <- function(value, name, options) {
+  value <- trimws(tolower(value[1]))
+  if (!value %in% options) {
+    stop(paste0("'", name, "' must be one of: ",
+                paste(options, collapse = ", ")))
+  }
+  return(value)
+}
+
+#' @keywords internal
 #' Converts date objects to character objects
 .parse_date_to_string <- function(date, date_format) {
   if (date_format %in% .undid_env$date_formats_r) {
@@ -264,6 +286,10 @@
 #' @keywords internal
 #' Checks for consistent date formats across the `init.csv`
 .init_checks_date_format <- function(init_df) {
+  # Months such as 2000m1 can be written with one or two digits
+  for (column in c("start_time", "end_time", "treatment_time")) {
+    init_df[[column]] <- sub("^([0-9]{4}m)([0-9])$", "\\10\\2", init_df[[column]])
+  }
   sample_date <- init_df$start_time[1]
   ncharacters <- nchar(sample_date)
   if (any(nchar(init_df$start_time) != ncharacters) ||
@@ -330,6 +356,11 @@
   if (nrow(init_df) > 0) {
     if (length(unique(init_df$silo_name)) < 2) {
       stop("There must be at least two unique silos.")
+    }
+    repeated <- unique(init_df$silo_name[duplicated(init_df$silo_name)])
+    if (length(repeated) > 0) {
+      stop(paste("The following silos are listed more than once:",
+                 paste(repeated, collapse = ", ")))
     }
 
     # Check that the start_time and end_time are written in the same date_format
@@ -415,47 +446,20 @@
   }
 
   diff_df$treat <- as.integer(diff_df$treat)
-  diff_df$start_time <- mapply(
-    .parse_string_to_date,
-    as.character(diff_df$start_time),
-    date_format
-  )
-  diff_df$end_time <- mapply(
-    .parse_string_to_date,
-    as.character(diff_df$end_time),
-    date_format
-  )
+  if (!"implementation" %in% names(diff_df)) {
+    diff_df$implementation <- rep("blended", nrow(diff_df))
+  }
+  parse <- function(strings) .parse_dates(strings, date_format)
+  diff_df$start_time <- parse(diff_df$start_time)
+  diff_df$end_time <- parse(diff_df$end_time)
 
   if (all(.undid_env$staggered_columns %in% names(diff_df))) {
-    diff_df$gvar <- mapply(
-      .parse_string_to_date,
-      as.character(diff_df$gvar),
-      diff_df$date_format
-    )
-    diff_times_vec <- do.call(rbind, strsplit(diff_df$diff_times, ";"))
-    diff_df$diff_times_post <- diff_times_vec[, 1]
-    diff_df$diff_times_pre <- diff_times_vec[, 2]
-    t_vec <- do.call(rbind, strsplit(diff_df$gt, ";"))
-    diff_df$t <- t_vec[, 2]
-    diff_df$diff_times_post <- mapply(
-      .parse_string_to_date,
-      as.character(diff_df$diff_times_post),
-      diff_df$date_format
-    )
-    diff_df$diff_times_pre <- mapply(
-      .parse_string_to_date,
-      as.character(diff_df$diff_times_pre),
-      diff_df$date_format
-    )
-    diff_df$t <- mapply(.parse_string_to_date, as.character(diff_df$t),
-                        diff_df$date_format)
-
+    diff_df$gvar <- parse(diff_df$gvar)
+    diff_df$diff_times_post <- parse(sub(";.*", "", diff_df$diff_times))
+    diff_df$diff_times_pre <- parse(sub(".*;", "", diff_df$diff_times))
+    diff_df$t <- parse(sub(".*;", "", diff_df$gt))
   } else if (all(.undid_env$common_columns %in% names(diff_df))) {
-    diff_df$common_treatment_time <- mapply(
-      .parse_string_to_date,
-      as.character(diff_df$common_treatment_time),
-      diff_df$date_format
-    )
+    diff_df$common_treatment_time <- parse(diff_df$common_treatment_time)
   } else {
     stop(paste("diff_df does not match any expected structure.",
                "Expected to find either:",

@@ -22,7 +22,7 @@ test_that("undid_stage_three() works with one treated and one control silo",
 test_that("undid_stage_three() edge case SE computation staggered",
   { expect_warning(expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "sgt", nperm = 1, verbose =  NULL,
+    result <- undid_stage_three(dir, agg = "rgt", nperm = 1, verbose =  NULL,
                                 only = c("57", "73"))
     expect_equal(any(is.na(result$sub$se)), FALSE)
   }, "'nperm' is less than 399."
@@ -47,40 +47,40 @@ test_that("undid_stage_three() works for common adoption and nperm warnings",
   }
 )
 
-test_that("undid_stage_three() works for staggered adoption, agg = gt",
+test_that("undid_stage_three() works for staggered adoption, agg = simple",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "gt", nperm = 10, verbose =  NULL)
-    expect_equal(round(result$agg$att[1], 6), round(0.07607095, 6))
+    result <- undid_stage_three(dir, agg = "simple", nperm = 10, verbose =  NULL)
+    expect_equal(round(result$agg$att[1], 6), round(0.07585688, 6))
   }, "'nperm' is less than 399."
   )
   }
 )
 
-test_that("undid_stage_three() works for staggered adoption, agg = g",
+test_that("undid_stage_three() works for staggered adoption, agg = cohort",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "g", nperm = 10, verbose = NULL)
-    expect_equal(round(result$agg$att[1], 6), round(0.07611833, 6))
+    result <- undid_stage_three(dir, agg = "cohort", nperm = 10, verbose = NULL)
+    expect_equal(round(result$agg$att[1], 6), round(0.07585688, 6))
   }, "'nperm' is less than 399."
   )
   }
 )
 
-test_that("undid_stage_three() works for staggered adoption, agg = silo",
+test_that("undid_stage_three() works for staggered adoption, agg = region",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "silo", nperm = 10, verbose = NULL)
-    expect_equal(round(result$agg$att[1], 6), round(0.07639371, 6))
+    result <- undid_stage_three(dir, agg = "region", nperm = 10, verbose = NULL)
+    expect_equal(round(result$agg$att[1], 6), round(0.07585688, 6))
   }, "'nperm' is less than 399."
   )
   }
 )
 
-test_that("undid_stage_three() works for staggered adoption, agg = sgt",
+test_that("undid_stage_three() works for staggered adoption, agg = rgt",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "sgt", nperm = 10, verbose = NULL)
+    result <- undid_stage_three(dir, agg = "rgt", nperm = 10, verbose = NULL)
     expect_equal(round(result$agg$att[1], 6), round(0.07585688, 6))
   }, "'nperm' is less than 399."
   )
@@ -91,7 +91,7 @@ test_that("undid_stage_three() works for staggered adoption, agg = time",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
     result <- undid_stage_three(dir, agg = "time", nperm = 10, verbose = NULL)
-    expect_equal(round(result$agg$att[1], 6), round(0.06840526, 6))
+    expect_equal(round(result$agg$att[1], 6), round(0.07585688, 6))
   }, "'nperm' is less than 399."
   )
   }
@@ -100,9 +100,9 @@ test_that("undid_stage_three() works for staggered adoption, agg = time",
 test_that("covariates argument works",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "silo", nperm = 10,
+    result <- undid_stage_three(dir, agg = "region", nperm = 10,
                                 covariates = TRUE, verbose = NULL)
-    expect_equal(round(result$agg$att[1], 6), round(0.0732032, 6))
+    expect_equal(round(result$agg$att[1], 6), round(0.07249575, 6))
   }, "'nperm' is less than 399."
   )
   }
@@ -112,8 +112,8 @@ test_that("works with some missing data", {
   dir <- system.file("extdata/errors/missingdata", package = "undidR")
   data_list <- list()
   # Each agg method will produce warnings about missing data and RI
-  for (i in seq_along(c("g", "gt", "sgt", "silo", "time"))) {
-    agg <- c("g", "gt", "sgt", "silo", "time")[i]
+  for (i in seq_along(c("cohort", "simple", "rgt", "region", "time"))) {
+    agg <- c("cohort", "simple", "rgt", "region", "time")[i]
     expect_warning(
       expect_warning(
         {
@@ -122,15 +122,15 @@ test_that("works with some missing data", {
                                       covariates = TRUE, verbose = NULL)
           data_list[[i]] <- result
         },
-        "Missing value count for diff_estimate_covariates"
+        "No difference is available for"
       ),
-      "missing differences for gt values required"
+      "Randomization inference is not possible"
     )
     # Check that each result is valid
     expect_s3_class(data_list[[i]], "UnDiDObj")
   }
   # Test specific value from last result (agg = "none")
-  expect_equal(round(data_list[[5]]$agg$att[1], 6), round(0.05000527, 6))
+  expect_equal(round(data_list[[5]]$agg$att[1], 6), round(0.05108831, 6))
   # Verify all 5 methods produced results
   expect_equal(length(data_list), 5)
 })
@@ -138,7 +138,7 @@ test_that("works with some missing data", {
 test_that("undid_stage_three() works with atypical options",
   { expect_warning({
     dir <- system.file("extdata/staggered", package = "undidR")
-    result <- undid_stage_three(dir, agg = "gt", nperm = 10, verbose = NULL,
+    result <- undid_stage_three(dir, agg = "simple", nperm = 10, verbose = NULL,
                                 weights = "none", notyet = TRUE, omit = "71")
     expect_equal(round(result$agg$att[1], 6), round(0.04880939, 6))
   }, "'nperm' is less than 399."
@@ -150,7 +150,7 @@ test_that("S3 methods work for all aggregation methods", {
   # Test with (missing) staggered adoption data
   dir_staggered <- system.file("extdata/errors/missingdata", package = "undidR")
 
-  agg_methods <- c("g", "gt", "sgt", "silo", "time")
+  agg_methods <- c("cohort", "simple", "rgt", "region", "time")
 
   for (agg in agg_methods) {
     # Expect warnings about missing data and RI
@@ -161,9 +161,9 @@ test_that("S3 methods work for all aggregation methods", {
           obj <- undid_stage_three(dir_staggered, agg = agg, nperm = 10,
                                    covariates = TRUE, verbose = NULL)
         },
-        "Missing value count for diff_estimate_covariates"
+        "No difference is available for"
       ),
-      "missing differences for gt values required"
+      "Randomization inference is not possible"
     )
 
     # Test print method
@@ -199,12 +199,9 @@ test_that("S3 methods work for common adoption", {
 
   expect_warning(
     expect_warning(
-      expect_warning(
-        {
-          obj_none <- undid_stage_three(dir_common, agg = "silo", nperm = 10)
-        },
-        "Only the aggregate ATT is computed for common adoption"
-      ),
+      {
+        obj_none <- undid_stage_three(dir_common, agg = "region", nperm = 10)
+      },
       "'nperm' is less than 399."
     ),
     "nperm.*only 5"
@@ -226,12 +223,12 @@ test_that("plot method works for parallel trends", {
   expect_warning(
     expect_warning(
       {
-        result <- undid_stage_three(dir, agg = "g", nperm = 10,
+        result <- undid_stage_three(dir, agg = "cohort", nperm = 10,
                                     covariates = TRUE, verbose = NULL)
       },
-      "Missing value count for diff_estimate_covariates"
+      "No difference is available for"
     ),
-    "missing differences for gt values required"
+    "Randomization inference is not possible"
   )
 
   # Test that plot runs without error
@@ -247,12 +244,12 @@ test_that("plot method works for event study", {
   expect_warning(
     expect_warning(
       {
-        result <- undid_stage_three(dir, agg = "g", nperm = 10,
+        result <- undid_stage_three(dir, agg = "cohort", nperm = 10,
                                     covariates = TRUE, verbose = NULL)
       },
-      "Missing value count for diff_estimate_covariates"
+      "No difference is available for"
     ),
-    "missing differences for gt values required"
+    "Randomization inference is not possible"
   )
 
   # Test that event study plot runs (may produce NaNs for single obs)
@@ -277,12 +274,12 @@ test_that("plot method validates inputs correctly", {
   expect_warning(
     expect_warning(
       {
-        result <- undid_stage_three(dir, agg = "g", nperm = 10,
+        result <- undid_stage_three(dir, agg = "cohort", nperm = 10,
                                     covariates = TRUE, verbose = NULL)
       },
-      "Missing value count for diff_estimate_covariates"
+      "No difference is available for"
     ),
-    "missing differences for gt values required"
+    "Randomization inference is not possible"
   )
 
   # Test invalid CI

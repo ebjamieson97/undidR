@@ -17,7 +17,7 @@
     return(list(se = NA_real_, pval = NA_real_))
   }
   se <- sqrt(sum((estimates - mean(estimates))^2) * ((n - 1) / n))
-  return(list(se = se, pval = 2 * (1 - pt(abs(att / se), n - 1))))
+  return(list(se = se, pval = .t_pvalue(att / se, n - 1)))
 }
 
 #' @keywords internal
@@ -74,7 +74,7 @@
 }
 
 #' @keywords internal
-#' Draws other assignments of the treatment times `labels` to the silos.
+#' Draws other assignments of the `labels` to the silos.
 #' Returns a matrix with one row per assignment and one column per silo. The
 #' rows are all different, and none is the actual assignment. If there are at
 #' most `nperm` other assignments, all of them are returned.
@@ -106,6 +106,20 @@
     drawn <- .shuffle_arrangements(observed, nperm)
   }
   return(matrix(times[drawn], nrow = nrow(drawn)))
+}
+
+#' @keywords internal
+#' Draws other assignments of the treatment times and policies to the silos. A
+#' silo's treatment time and policy move together. `g` is the period from which
+#' each silo is treated (0 for never) and `policy` the number of its policy (0
+#' for control silos). Returns both as matrices, with one row per assignment.
+.ri_label_assignments <- function(g, policy, nperm) {
+  labels <- unique(cbind(g, policy))
+  labels <- labels[order(labels[, 1], labels[, 2]), , drop = FALSE]
+  observed <- match(paste(g, policy), paste(labels[, 1], labels[, 2]))
+  drawn <- .ri_assignments(observed, nperm)
+  return(list(g = matrix(labels[drawn, 1], nrow(drawn)),
+              policy = matrix(labels[drawn, 2], nrow(drawn))))
 }
 
 #' @keywords internal

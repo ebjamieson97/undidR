@@ -10,50 +10,26 @@
 # `weights = "none"`.
 
 #' @keywords internal
-#' Arranges the silos' time effects into one row per silo and period
-.common_adoption_cells <- function(trends, covariates, weights) {
+#' Arranges the silos' time effects into one row per silo and period. `policies`
+#' gives the policy of every treated silo. Treated silos are left out if they
+#' are not observed both before and after treatment.
+.common_adoption_cells <- function(trends, weights, policies) {
 
-  treated <- trends$treatment_time != "control"
+  treated <- !is.na(trends$treatment_date)
   if (all(treated) || !any(treated)) {
     stop(paste("Found", length(unique(trends$silo_name[!treated])),
                "untreated silos and", length(unique(trends$silo_name[treated])),
                "treated silos.\nUnable to compute aggregate ATT."))
   }
-  lambda <- if (covariates) trends$lambda_covariates else trends$mean_outcome
-  if (is.null(lambda)) {
-    lambda <- rep(NA_real_, nrow(trends))
-  }
-  no_lambda <- setdiff(trends$silo_name, trends$silo_name[!is.na(lambda)])
-  if (covariates && length(no_lambda) > 0) {
-    stop(paste("No values of `lambda_covariates` found in the trends data of:",
-               paste(no_lambda, collapse = ", "),
-               "\nThese silos need to run `undid_stage_two()` with covariates,",
-               "using this version of undidR, or set `covariates = FALSE`."))
-  }
-
-  first <- which(treated)[1]
-  treatment_time <- as.Date(
-    .parse_string_to_date(trends$treatment_time[first],
-                          trends$date_format[first]),
-    origin = "1970-01-01"
-  )
-  if (!treatment_time %in% trends$time) {
-    stop(paste("No period in the trends data CSV files starts at the treatment",
-               "time.\nRerun `undid_stage_two()` with this version of undidR."))
-  }
-
-  if (weights != "none" && all(is.na(trends$n))) {
-    warning(paste("Selected weights require values for n but all n values",
-                  "are missing. Setting `weights = \"none\"`."))
-    weights <- "none"
-  }
   cells <- data.frame(
     silo_name = trends$silo_name,
     time = trends$time,
-    lambda = lambda,
+    lambda = trends$y,
     w = if (weights == "none") 1 else trends$n,
+    n = trends$n,
     treated = treated,
-    post = trends$time >= treatment_time
+    policy = unname(policies[trends$silo_name]),
+    post = trends$time >= trends$treatment_date[treated][1]
   )
 
   # Silos without observations in some period have no estimate for it
@@ -65,7 +41,22 @@
                          trends$time_label[empty], ")", collapse = ", ")))
     cells <- cells[!empty, ]
   }
-  return(list(cells = cells, weights = weights))
+
+  has_both <- .observed_on_both_sides(cells)
+  drop <- setdiff(cells$silo_name[cells$treated], has_both)
+  if (length(drop) > 0) {
+    warning(paste("The following treated silos are not observed both before",
+                  "and after treatment. They are left out of the analysis:",
+                  paste(drop, collapse = ", ")))
+    cells <- cells[!cells$silo_name %in% drop, ]
+  }
+  return(cells)
+}
+
+#' @keywords internal
+#' The silos observed both before and after treatment
+.observed_on_both_sides <- function(cells) {
+  intersect(cells$silo_name[cells$post], cells$silo_name[!cells$post])
 }
 
 #' @keywords internal
@@ -133,109 +124,217 @@
     omega[h > 1 - 1e-10] <- NA # undefined for an observation of leverage one
   }
   result$beta_hat_se <- sqrt(sum(d_resid^2 * omega)) / ss_d
-  result$beta_hat_pval <- 2 * (1 - pt(abs(result$beta_hat /
-                                            result$beta_hat_se), n - k))
+  result$beta_hat_pval <- .t_pvalue(result$beta_hat / result$beta_hat_se,
+                                    n - k)
   return(result)
 }
 
 #' @keywords internal
-#' Runs stage three calculations for common adoption
-.common_adoption_compute <- function(trends, cells, covariates, nperm, hc,
+#' Computes everything for common adoption: the aggregate ATT or, with
+#' `by_policy`, the ATT of every policy, from the regression on the silos with
+#' that policy and the control silos. `pool` is the weighting of the policies in
+#' the pooled ATT (`NULL` for none).
+.common_adoption_compute <- function(trends, cells, by_policy, pool, nperm, hc,
                                      ri_kernel_cutoff) {
 
-  reg <- .common_adoption_regression(cells, hc = hc)
-  if (is.na(reg$beta_hat)) {
+  policy_names <- sort(unique(cells$policy[cells$treated]), method = "radix")
+  estimates <- lapply(policy_names, function(policy) {
+    own <- cells[!cells$treated | cells$policy %in% policy, ]
+    reg <- .common_adoption_regression(own, hc = hc)
+    # With two silos and two periods the regression fits perfectly, so the
+    # standard error comes from the variances of the two silos' differences
+    if (nrow(own) == 4 && length(unique(own$silo_name)) == 2 &&
+          length(unique(cells$time)) == 2 && hc == "hc1" &&
+          !is.na(reg$beta_hat)) {
+      var <- trends$var[match(unique(own$silo_name), trends$silo_name)]
+      reg$beta_hat_se <- .two_silo_se(var[1], var[2])
+    }
+    reg
+  })
+  column <- function(name) vapply(estimates, `[[`, numeric(1), name)
+  att <- column("beta_hat")
+  if (length(att) == 0 || all(is.na(att))) {
     stop("Unable to compute the aggregate ATT from the available periods.")
   }
+  agg <- data.frame(att = att, se = column("beta_hat_se"),
+                    pval = column("beta_hat_pval"))
 
-  # With two silos and two periods the regression fits perfectly, so the
-  # standard error comes from the variances of the two silos' differences
-  if (nrow(cells) == 4 && length(unique(cells$silo_name)) == 2 &&
-        length(unique(cells$time)) == 2 && hc == "hc1") {
-    column <- if (covariates) "diff_var_covariates" else "diff_var"
-    diff_var <- trends[[column]][!duplicated(trends$silo_name)]
-    if (!is.null(diff_var)) {
-      reg$beta_hat_se <- sqrt(sum(diff_var))
-    }
+  # The pooled ATT across policies
+  post <- cells[cells$treated & cells$post, ]
+  names(post)[names(post) == "n"] <- "n_t"
+  omega <- .policy_weights(post, policy_names, pool)
+  if (!is.null(pool)) {
+    known <- !is.na(att)
+    pooled <- .mean_estimate(att[known], omega[known], hc, agg$se[known],
+                             agg$pval[known])
   }
 
-  jackknife <- .common_adoption_jackknife(cells, reg$beta_hat)
-  ri <- .common_adoption_ri(cells, reg$beta_hat, nperm, ri_kernel_cutoff)
-  return(data.frame(agg_att = reg$beta_hat, agg_att_se = reg$beta_hat_se,
-                    agg_att_pval = reg$beta_hat_pval,
-                    agg_att_jknife_se = jackknife$se,
-                    agg_att_jknife_pval = jackknife$pval,
-                    agg_att_ri_pval = ri$pval, nperm = ri$nperm))
+  silos <- unique(cells$silo_name)
+  position <- match(silos, cells$silo_name)
+  own_policy <- match(cells$policy[position], policy_names, nomatch = 0)
+  own_policy[!cells$treated[position]] <- 0
+  products <- .silo_products(cells, silos)
+  jackknife <- .common_adoption_jackknife(products, own_policy, att, by_policy,
+                                          pool)
+  ri <- .common_adoption_ri(cells, silos, products, own_policy, pool, nperm)
+  pvalue <- function(estimates, att) {
+    if (is.null(ri)) NA_real_ else .ri_pvalue(estimates, att, ri_kernel_cutoff)
+  }
+  agg$ri_pval <- vapply(seq_along(att), function(p) {
+    pvalue(ri$policies[, p], att[p])
+  }, numeric(1))
+  agg[c("jknife_se", "jknife_pval")] <- jackknife$policies
+  if (!is.null(pool)) {
+    jknife <- jackknife$pool(pooled[["att"]])
+    agg <- rbind(data.frame(t(pooled),
+                            ri_pval = pvalue(ri$pool, pooled[["att"]]),
+                            jknife_se = jknife$se, jknife_pval = jknife$pval),
+                 agg)
+  }
+  if (by_policy) {
+    agg <- .label_policies(agg, policy_names, pool, omega)
+  }
+  return(list(agg = agg, sub = NULL, att_rt = NULL,
+              nperm = if (is.null(ri)) NA_real_ else ri$nperm))
 }
 
 #' @keywords internal
-#' Cluster jackknife: beta without each of the silos in turn. After taking
-#' deviations from the silo means, the regression on time effects and treatment
-#' depends on sums over the silos only, so leaving out a silo amounts to
-#' subtracting its part.
-.common_adoption_jackknife <- function(cells, att) {
-  silos <- unique(cells$silo_name)
-  n_treated <- length(unique(cells$silo_name[cells$treated]))
-  if (!.enough_silos_for_jackknife(n_treated, length(silos) - n_treated)) {
-    return(list(se = NA_real_, pval = NA_real_))
-  }
-
-  silo <- match(cells$silo_name, silos)
+#' What every silo adds to the sums of squares and products behind beta. After
+#' taking deviations from the silo means, the regression on time effects and
+#' treatment depends on such sums over the silos only, so any set of silos, and
+#' any assignment of treatment to them, amounts to adding up these parts.
+#' Every silo's part is computed as if the silo were treated.
+.silo_products <- function(cells, silos) {
   times <- unique(cells$time)
-  periods <- seq_along(times)
-  d <- length(times) + 1
-  y <- length(times) + 2
-  z <- cbind(outer(cells$time, times, "==") + 0, cells$treated * cells$post,
-             cells$lambda)
+  z <- cbind(outer(cells$time, times, "==") + 0, cells$post + 0, cells$lambda)
+  silo <- match(cells$silo_name, silos)
   silo_means <- rowsum(cells$w * z, silo) / as.vector(rowsum(cells$w, silo))
   z <- sqrt(cells$w) * (z - silo_means[silo, , drop = FALSE])
-  total <- crossprod(z)
-  # Treatment is not identified if the effects explain (almost) all of it
-  minimum <- 1e-11 * sum(cells$w * cells$treated * cells$post)
-
-  atts <- vapply(seq_along(silos), function(s) {
-    m <- total - crossprod(z[silo == s, , drop = FALSE])
-    # The time effects are collinear, as the silo means are taken out
-    b <- qr.coef(qr(m[periods, periods, drop = FALSE], tol = 1e-10),
-                 m[periods, c(d, y), drop = FALSE])
-    b[is.na(b)] <- 0
-    ss_d <- m[d, d] - sum(m[periods, d] * b[, 1])
-    if (ss_d <= minimum) {
-      return(NA_real_)
-    }
-    (m[d, y] - sum(m[periods, d] * b[, 2])) / ss_d
-  }, numeric(1))
-  return(.jackknife_se_pval(atts[!is.na(atts)], att))
+  parts <- vapply(seq_along(silos), function(s) {
+    as.vector(crossprod(z[silo == s, , drop = FALSE]))
+  }, numeric(ncol(z)^2))
+  observations <- rowsum(cbind(cells$n, 1) * cells$post, silo)
+  return(list(parts = parts, n_periods = length(times),
+              weight = as.vector(rowsum(cells$w * cells$post, silo)),
+              treated_obs = observations[, 1],
+              treated_cells = observations[, 2]))
 }
 
 #' @keywords internal
-#' Randomization inference: assigns treatment to other sets of silos, as many
-#' as were actually treated
-.common_adoption_ri <- function(cells, att, nperm, ri_kernel_cutoff) {
-  silos <- unique(cells$silo_name)
-  has_both <- vapply(silos, function(silo) {
-    length(unique(cells$post[cells$silo_name == silo])) == 2
-  }, logical(1))
-  if (!all(has_both)) {
-    warning(paste("The following silos do not have estimates both before and",
-                  "after treatment, as required for randomization inference:",
-                  paste(silos[!has_both], collapse = ", ")))
-    return(list(pval = NA_real_, nperm = NA_real_))
-  }
-  assigned <- t(.ri_assignments(
-    as.numeric(silos %in% cells$silo_name[cells$treated]), nperm
-  ))
+#' beta for every assignment. `treated` and `control` have one row per silo and
+#' one column per assignment, and say which silos are used as such.
+.betas <- function(products, treated, control) {
+  size <- products$n_periods + 2
+  periods <- seq_len(products$n_periods)
+  d <- size - 1
+  y <- size
+  used <- products$parts %*% (treated + control)
+  own <- products$parts %*% treated
+  # Treatment is not identified if the effects explain (almost) all of it
+  minimum <- 1e-11 * as.vector(products$weight %*% treated)
 
-  # The treatment indicator of an assignment is the sum over its treated silos
-  # of 1(silo, post), so beta for every assignment follows from the residuals
-  # of these silo-specific indicators
+  return(vapply(seq_len(ncol(treated)), function(b) {
+    if (sum(treated[, b]) == 0 || sum(control[, b]) == 0) {
+      return(NaN)
+    }
+    m <- matrix(used[, b], size)
+    m_own <- matrix(own[, b], size)
+    # The time effects are collinear, as the silo means are taken out
+    coefs <- qr.coef(qr(m[periods, periods, drop = FALSE], tol = 1e-10),
+                     cbind(m_own[periods, d], m[periods, y]))
+    coefs[is.na(coefs)] <- 0
+    ss_d <- m_own[d, d] - sum(m_own[periods, d] * coefs[, 1])
+    if (ss_d <= minimum[b]) {
+      return(NaN)
+    }
+    (m_own[d, y] - sum(m_own[periods, d] * coefs[, 2])) / ss_d
+  }, numeric(1)))
+}
+
+#' @keywords internal
+#' The ATT of every policy, and the pooled ATT, for every assignment. `policy`
+#' has one row per silo and one column per assignment: the number of the silo's
+#' policy, 0 for control silos, and `NA` for silos that are left out.
+.policy_betas <- function(products, policy, n_policies, pool) {
+  control <- (!is.na(policy) & policy == 0) + 0
+  policies <- vapply(seq_len(n_policies), function(p) {
+    .betas(products, (!is.na(policy) & policy == p) + 0, control)
+  }, numeric(ncol(policy)))
+  policies <- matrix(policies, ncol(policy))
+  pooled <- NULL
+  if (!is.null(pool)) {
+    silo_weight <- switch(pool, equal = NULL,
+                          treated_obs = products$treated_obs,
+                          treated_cells = products$treated_cells,
+                          treated_regions = products$treated_cells > 0)
+    omega <- if (pool == "equal") {
+      matrix(1, ncol(policy), n_policies)
+    } else {
+      matrix(vapply(seq_len(n_policies), function(p) {
+        as.vector(silo_weight %*% (!is.na(policy) & policy == p))
+      }, numeric(ncol(policy))), ncol(policy))
+    }
+    pooled <- .mean_of_defined(policies, omega)
+  }
+  return(list(policies = policies, pool = pooled))
+}
+
+#' @keywords internal
+#' Cluster jackknife: every estimate without each of the silos in turn
+.common_adoption_jackknife <- function(products, own_policy, att, by_policy,
+                                       pool) {
+  none <- data.frame(se = rep(NA_real_, length(att)), pval = NA_real_)
+  if (!.enough_silos_for_jackknife(sum(own_policy > 0), sum(own_policy == 0))) {
+    return(list(policies = none, pool = function(att) none[1, ]))
+  }
+  n <- length(own_policy)
+  policy <- matrix(own_policy, n, n)
+  diag(policy) <- NA
+  estimates <- .policy_betas(products, policy, length(att), pool)
+  for (p in seq_along(att)) {
+    without <- estimates$policies[, p]
+    # The ATT of a policy needs two treated silos and an estimate without any
+    # one silo. The aggregate and the pooled ATT use the silos that can be left
+    # out.
+    if (by_policy && (sum(own_policy == p) < 2 || any(is.nan(without)))) next
+    none[p, ] <- .jackknife_se_pval(without[!is.nan(without)], att[p])
+  }
+  return(list(policies = none, pool = function(att) {
+    .jackknife_se_pval(estimates$pool[!is.nan(estimates$pool)], att)
+  }))
+}
+
+#' @keywords internal
+#' Randomization inference: assigns treatment (and the policies) to other sets of
+#' silos, as many as were actually treated. Returns the estimates.
+.common_adoption_ri <- function(cells, silos, products, own_policy, pool,
+                                nperm) {
+  missing <- setdiff(silos, .observed_on_both_sides(cells))
+  if (length(missing) > 0) {
+    warning(paste("Randomization inference is not possible. The following",
+                  "silos do not have estimates both before and after",
+                  "treatment:", paste(missing, collapse = ", ")))
+    return(NULL)
+  }
+  n_policies <- max(own_policy)
+  assigned <- .ri_label_assignments(as.numeric(own_policy > 0), own_policy,
+                                    nperm)
+  if (n_policies > 1) {
+    estimates <- .policy_betas(products, t(assigned$policy), n_policies, pool)
+    return(c(estimates, nperm = nrow(assigned$g)))
+  }
+
+  # With one policy, every assignment uses all silos. The treatment indicator is
+  # the sum over the treated silos of 1(silo, post), so beta for every assignment
+  # follows from the residuals of these silo-specific indicators.
+  treated <- t(assigned$g)
   effects <- .two_way_effects(cells)
   silo_post <- outer(cells$silo_name, silos, "==") * cells$post
   e_resid <- effects$residuals(silo_post)
   y_resid <- effects$residuals(cells$lambda)
-  ss_d <- colSums(assigned * (crossprod(e_resid) %*% assigned))
-  ss_d[ss_d <= 1e-11 * colSums(assigned * colSums(cells$w * silo_post))] <- NA
-  att_ri <- as.vector(crossprod(assigned, crossprod(e_resid, y_resid))) / ss_d
-  return(list(pval = .ri_pvalue(att_ri, att, ri_kernel_cutoff),
-              nperm = ncol(assigned)))
+  ss_d <- colSums(treated * (crossprod(e_resid) %*% treated))
+  ss_d[ss_d <= 1e-11 * colSums(treated * colSums(cells$w * silo_post))] <- NA
+  att_ri <- as.vector(crossprod(treated, crossprod(e_resid, y_resid))) / ss_d
+  return(list(policies = matrix(att_ri), pool = att_ri,
+              nperm = ncol(treated)))
 }

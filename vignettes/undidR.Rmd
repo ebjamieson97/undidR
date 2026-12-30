@@ -43,7 +43,9 @@ Covariates may be specified when calling either `create_init_csv()` or when call
 The choice of weights is also set during the initialization stage. The options of weights are one of: `"none"`, `"diff"`, `"att"`, or `"both"`. Each of these options describes levels at which the weights are applied.
 The `"diff"` option uses weights based off of the number of observations (treated and untreated) associated with each contrast (difference) at each silo. The weights are used when computing the subaggregate ATTs from the differences.
 The counts of these observations are recorded during stage two and kept in the `n` column of the `diff_df` CSV files. Likewise, the number of observations after treatment time are stored in the `n_t` column.
-The "`att`" weighting option uses the number of post-treatment observations from treated silos associated with each subaggregate ATT as weights when computing the aggregate ATT from the subaggregate ATTs.
+The `"att"` weighting option uses the number of post-treatment observations from treated silos associated with each subaggregate ATT as weights when computing the aggregate ATT from the subaggregate ATTs.
+
+The `implementation` argument of `create_diff_df()` sets how the silos adjust for covariates under staggered adoption. With `"blended"` (the default), each silo estimates the effects of the covariates separately for every pair of periods. With `"region"`, each silo estimates one effect per covariate from all of its periods, as the **didintR** package does with `ccc = "region"`. With `"both"`, the silos compute both, and the choice is made in stage three. Without covariates, the two are the same.
 
 ### 1.1 Common Treatment Time (Stage One)
 
@@ -95,7 +97,7 @@ head(empty_diff_df, 4)
 
 ## 2. Stage Two: Silos
 
-The second stage function, `undid_stage_two()`, creates two CSV files. The first is the filled portion of the differences data frame for the respective silo. The second captures the mean (and the mean residualized by the specified covariates) of the outcome variable from the `start_time` to the `end_time` in intervals of `freq`. In the case of common adoption, only the second CSV file is created.
+The second stage function, `undid_stage_two()`, creates two CSV files. The first is the filled portion of the differences data frame for the respective silo. The second captures the mean of the outcome variable (and, with covariates, the covariate-adjusted time effects) from the `start_time` to the `end_time` in intervals of `freq`. In the case of common adoption, or if only `implementation = "region"` was chosen, the second CSV file is all that is needed, so the first one is not created.
 
 These are returned from `undid_stage_two()` as a list of two data frames which can be accessed by the suffixes of `$diff_df` and `$trends_data`, respectively.
 
@@ -144,8 +146,9 @@ head(stage2$trends_data, 4)
 
 The third stage of **undidR** produces the aggregate ATT estimate, its standard errors, and its p-values, as well as group level ATT estimates for staggered adoption.
 
-In the case of staggered adoption these group level ATTs can either be grouped by silo (`agg = "silo"`), by treatment time (`agg = "g"`), by treatment time for every time period after treatment has started (`agg = "gt"`),
-or, the `"gt"` aggregation can further be separated by silo with `agg = "sgt"`. There is also an option to aggregate by time since treatment with `agg = "time"`. 
+In the case of staggered adoption, the first step is ATT(r,t), the effect on treated silo r in period t. It is the change in the silo's outcome since the period before treatment, minus the average change of its control silos. The group level ATTs are averages of these. They can be grouped by treatment time (`agg = "cohort"`), by silo (`agg = "region"`), by treatment time and period (`agg = "simple"`), by time since treatment (`agg = "time"`), or by period (`agg = "calendar"`). `agg = "rgt"` shows each ATT(r,t). The aggregate ATT is the average of the group level ATTs.
+
+If the silos adopted different policies, `agg = "policy"` computes one ATT per policy. The policies are given with `treated_policies`, for example `c("71" = "A", "58" = "B")`. See `?undid_stage_three` for all options.
 
 In the case of common adoption only the aggregate ATT is computed. It is the coefficient on the treatment indicator in a regression of the time effects of every silo (from the trends data) on silo and time fixed effects, weighted by the number of observations of each silo and period.
 
@@ -154,16 +157,18 @@ In the case of common adoption only the aggregate ATT is computed. It is the coe
 
 With the `plot()` method for `UnDiDObj`, you can specify the `event` parameter as `event = TRUE` in order to produce an event study plot. You can specify the confidence intervals on the event study plot with
 `ci` (defaults to 0.95) and the window for which you want to observe the event study plot can be restricted by setting `event_window = c(start, end)` where `start` and `end` are numeric values describing the periods before and after treatment time.
-The `plot()` method for also inherits standard parameters normally used in `plot()`.
+The `plot()` method also inherits standard parameters normally used in `plot()`.
 
-Further, for staggered adoption, you can access the diff matrix itself that is used to compute subaggregate ATTs and the aggregate ATT with `UnDiDObj$diff`. Likewise, you can access the trends data with `UnDiDObj$trends`.
+With `plot_type = "conditional2"`, the `plot()` method shows the change in the outcome of each treated silo since the period before its treatment, next to the average change of its control silos.
+
+Further, for staggered adoption, you can access the ATT(r,t)'s with `UnDiDObj$att_rt` and, for `implementation = "blended"`, the diff matrix that they are computed from with `UnDiDObj$diff`. Likewise, you can access the trends data with `UnDiDObj$trends`.
 
 ### 3.1 Common Treatment Time (Stage Three)
 
 ```{r, fig.width=6, fig.height=4, out.width = "70%", dpi=300, fig.align="center"}
 # `undid_stage_three()`, given a `dir_path`, will search that folder
-# for all CSV files that begin with "filled_diff_df_" (staggered adoption
-# only) or "trends_data_" and stitch them together in order to compute the group level ATTs,
+# for all CSV files that begin with "filled_diff_df_" (not needed
+# for common adoption) or "trends_data_" and stitch them together in order to compute the group level ATTs,
 # aggregate ATT and associated standard errors and p-values.
 dir_path <- system.file("extdata/common", package = "undidR")
 results <- undid_stage_three(dir_path, covariates = FALSE, nperm = 399)
@@ -178,7 +183,7 @@ plot(results)
 # When calling `undid_stage_three()` for staggered adoption it is
 # important to specify the aggregation method, `agg`.
 dir_path <- system.file("extdata/staggered", package = "undidR")
-results <- undid_stage_three(dir_path, agg = "silo", covariates = TRUE,
+results <- undid_stage_three(dir_path, agg = "region", covariates = TRUE,
                              nperm = 399)
 head(results$diff, 4)
 
@@ -192,6 +197,10 @@ plot(results, main = "My Parallel Trends Plot")
 ```{r, fig.width=6, fig.height=4, out.width = "70%", dpi=300, fig.align="center"}
 plot(results, event = TRUE, ci = 0.9, event_window = c(-2, 5),
      main = "My Event Study Plot")
+```
+
+```{r, fig.width=6, fig.height=4, out.width = "70%", dpi=300, fig.align="center"}
+plot(results, plot_type = "conditional2", treated_silos = "71")
 ```
 
 ## References

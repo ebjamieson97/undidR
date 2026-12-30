@@ -6,7 +6,7 @@
 \usage{
 undid_stage_three(
   dir_path,
-  agg = "g",
+  agg = "cohort",
   weights = "both",
   covariates = FALSE,
   notyet = FALSE,
@@ -16,41 +16,52 @@ undid_stage_three(
   hc = "hc1",
   only = NULL,
   omit = NULL,
-  ri_kernel_cutoff = 99
+  ri_kernel_cutoff = 99,
+  implementation = NULL,
+  treated_policies = NULL,
+  combine_policies = FALSE,
+  policy_weighting = "equal"
 )
 }
 \arguments{
 \item{dir_path}{A character specifying the filepath to the folder containing
 all of the filled diff df and trends data CSV files.}
 
-\item{agg}{A character which specifies the aggregation methodology for
-computing the aggregate ATT in the case of staggered adoption.
-Options are: \code{"silo"}, \code{"g"}, \code{"gt"}, \code{"sgt"}, \code{"time"}, \code{"none"}.
-Defaults to \code{"g"}. \code{"silo"} computes a subaggregate ATT for each silo,
-\code{"g"} computes a subaggregate ATT for each unique treatment time,
-\code{"gt"} computes a subaggregate ATT for each unique treatment time
-& post-treatment period pair, \code{"sgt"} computes a subaggregate ATT
-for each treatment time & post-treatment pair, separated by silo, \code{"time"}
-computes subaggregate ATTs for grouped by time since treatment, and \code{"none"}
-does not compute any subaggregate ATTs, but rather computes an aggregate ATT
-directly from the differences. Under common adoption, only the aggregate
-ATT is computed.}
+\item{agg}{A character which specifies how the ATTs are aggregated in the
+case of staggered adoption. Defaults to \code{"cohort"}. The options and their
+subaggregate ATTs are:
+\itemize{
+\item \code{"cohort"}: one for each treatment time.
+\item \code{"region"}: one for each treated silo.
+\item \code{"simple"}: one for each treatment time and period.
+\item \code{"rgt"}: one for each treated silo and period, i.e. the ATT(r,t)'s.
+\item \code{"time"}: one for each number of periods since treatment.
+\item \code{"calendar"}: one for each period.
+\item \code{"policy"}: none, but one ATT for each policy (see \code{treated_policies}).
+\item \code{"policy_cohort"}, \code{"policy_gt"}, \code{"policy_time"}, \code{"policy_calendar"}: one
+ATT for each policy, with the subaggregate ATTs of \code{"cohort"}, \code{"simple"},
+\code{"time"}, and \code{"calendar"} within each policy.
+}
+
+Under common adoption, there are no subaggregate ATTs. The policy options
+then all give one ATT for each policy.}
 
 \item{weights}{A string, determines which of the weighting methodologies
 should be used. Options are: \code{"none"}, \code{"diff"}, \code{"att"}, or \code{"both"}.
-Defaults to \code{"both"}. If \code{NULL}, uses the weighting choice specified in the
-CSV files. Under common adoption, every option other than
-\code{"none"} weights by the number of observations of each silo and period.}
+Defaults to \code{"both"}. \code{"diff"} weights the control silos of each ATT(r,t) by
+their numbers of observations, \code{"att"} weights the ATT(r,t)'s by the numbers
+of treated observations, and \code{"both"} does both. If \code{NULL}, uses the
+weighting choice specified in the CSV files. Under common adoption, every
+option other than \code{"none"} weights by the number of observations of each silo
+and period.}
 
 \item{covariates}{A logical value (either \code{TRUE} or \code{FALSE}) which specifies
-whether to use the \code{diff_estimate} column or the \code{diff_estimate_covariates}
-column from the filled diff df CSV files when computing ATTs. Under common
-adoption, it selects the \code{mean_outcome} or the \code{lambda_covariates} column
-of the trends data CSV files instead.}
+whether to use the estimates that adjust for the covariates. Defaults to
+\code{FALSE}.}
 
-\item{notyet}{A logical value which declares if the not-yet-treated
-differences from treated silos should be used as controls when computing
-relevant sub-aggregate ATTs. Defaults to \code{FALSE}.}
+\item{notyet}{A logical value which declares if silos that are treated later
+should be used as controls before their treatment, in addition to the
+never-treated silos. Defaults to \code{FALSE}.}
 
 \item{nperm}{Number of random permutations of treatment assignment to use
 when calculating the randomization inference p-value. Defaults to \code{999}. If
@@ -75,31 +86,65 @@ estimator (HCCME) should be used. Options are \code{0}, \code{1}, \code{2}, \cod
 \item{ri_kernel_cutoff}{The randomization inference p-values are
 kernel-smoothed if fewer than this number of permutations are used. Defaults
 to \code{99}. Use \code{NULL}, \code{FALSE} or \code{0} for no smoothing.}
+
+\item{implementation}{Either \code{"blended"} or \code{"region"} (see Details). Defaults
+to \code{NULL}, which uses the choice made in \code{\link[=create_diff_df]{create_diff_df()}} (the first one if
+both were chosen).}
+
+\item{treated_policies}{For the policy options of \code{agg}: a vector with the
+policy of every treated silo, named by the silos, e.g.
+\code{c("71" = "A", "58" = "B")}.}
+
+\item{combine_policies}{A logical value. For the policy options of \code{agg},
+\code{TRUE} also computes a pooled ATT, the average of the ATTs of the policies.
+Defaults to \code{FALSE}.}
+
+\item{policy_weighting}{The weights of the policies in the pooled ATT:
+\code{"equal"} (default), \code{"treated_obs"} (the numbers of treated observations),
+\code{"treated_cells"} (the numbers of ATT(r,t)'s), or \code{"treated_regions"} (the
+numbers of treated silos).}
 }
 \value{
 An UnDiDObj with S3 methods of \code{summary()}, \code{plot()},
-\code{print()}, and \code{coef()}.
+\code{print()}, and \code{coef()}. It is a list with the aggregate results (\verb{$agg}),
+the subaggregate results (\verb{$sub}), the ATT(r,t)'s (\verb{$att_rt}), the data that
+were used (\verb{$diff} and \verb{$trends}), and the settings (\verb{$specs}).
 }
 \description{
-Takes in all of the filled diff df CSV files and uses them to compute
-group level ATTs as well as the aggregate ATT and its standard errors
-and p-values. Also takes in the trends data CSV files and uses them
-to produce parallel trends and event study plots. Under common adoption,
-everything is computed from the trends data CSV files.
+Takes in the filled diff df and trends data CSV files of all silos and
+computes the aggregate ATT and the subaggregate ATTs, with their standard
+errors and p-values. The results can be plotted with \code{\link[=plot.UnDiDObj]{plot.UnDiDObj()}}.
 }
 \details{
-Under common adoption, the aggregate ATT is the coefficient on the
-treatment indicator in a regression of the time effects of every silo (from
-the trends data CSV files) on silo and time fixed effects, weighted by the
-number of observations of each silo and period. See Section 5.1 of Karim,
-Webb, Austin, and Strumpf (2026).
+\strong{Staggered adoption.} For every treated silo r and every period t from its
+treatment on, ATT(r,t) is the change in the silo's outcome since the period
+before treatment, minus the average change of its control silos. The
+subaggregate ATTs chosen with \code{agg} are averages of ATT(r,t)'s, and the
+aggregate ATT is an average of the subaggregate ATTs. See Karim, Webb, Austin,
+and Strumpf (2026) and Karim and Webb (2026).
 
-The jackknife leaves out one silo at a time and is centered at the mean of
-the resulting estimates. It needs at least two treated and two control silos.
-The randomization inference p-value is the share of assignments of the
-treatment times (counting the actual one) with an estimate at least as large
-as the actual estimate in absolute value (MacKinnon and Webb, 2020). It is
-kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
+\strong{Common adoption.} The aggregate ATT is the coefficient on the treatment
+indicator in a regression of the time effects of every silo (from the trends
+data CSV files) on silo and time fixed effects, weighted by the number of
+observations of each silo and period. See Section 5.1 of Karim, Webb, Austin,
+and Strumpf (2026). This is also used under staggered adoption if all silos
+for which an ATT can be computed have the same treatment time.
+
+\strong{Implementation.} \code{"blended"} uses the filled diff df CSV files, where the
+effects of the covariates are estimated separately for every pair of periods.
+\code{"region"} uses the trends data CSV files, where every silo has one effect per
+covariate for all periods. Both are the same without covariates and under
+common adoption. The results of \code{"region"} are those of the \pkg{didintR}
+package with \code{ccc = "region"}.
+
+\strong{Inference.} The jackknife leaves out one silo at a time and is centered at
+the mean of the resulting estimates. It needs at least two treated and two
+control silos. The randomization inference p-value is the share of assignments
+of the treatment times (counting the actual one) with an estimate at least as
+large as the actual estimate in absolute value (MacKinnon and Webb, 2020). It
+is kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
+The standard error of a single ATT(r,t) is not defined for \code{"hc2"}, \code{"hc3"},
+and \code{"hc4"}.
 }
 \examples{
 
@@ -107,7 +152,7 @@ kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
 dir <- system.file("extdata/staggered", package = "undidR")
 \donttest{
    # Recommended: nperm >= 399 for reasonable precision
-   result <- undid_stage_three(dir, agg = "g", nperm = 399)
+   result <- undid_stage_three(dir, agg = "cohort", nperm = 399)
 
    # View the summary of results
    summary(result)

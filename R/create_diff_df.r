@@ -9,6 +9,21 @@
 #' date formats. Covariates specified when calling `create_diff_df()` will
 #' override any covariates specified in the `init.csv`.
 #'
+#' With `implementation = "blended"`, every silo estimates each difference from
+#' the two periods that it compares, so the effects of the covariates are
+#' estimated again for every pair of periods. With `implementation = "region"`,
+#' every silo estimates one effect per covariate from all of its periods. The
+#' results are then the same as those of the \pkg{didintR} package with
+#' `ccc = "region"`. For `"region"`, [undid_stage_two()] only creates the trends
+#' data CSV file, and no filled diff df CSV file, unless `"blended"` is chosen as
+#' well. The two are the same without covariates and under common adoption. If
+#' both are chosen, [undid_stage_three()] uses the first one by default.
+#'
+#' The periods start at `start_time` and have the length given by `freq` and
+#' `freq_multiplier`. The last period is the one that contains `end_time`. If a
+#' treatment time falls inside a period, the observations from the treatment time
+#' on belong to the next period, which is then the first treated period.
+#'
 #' @param init_filepath A character filepath to the `init.csv`.
 #' @param date_format A character specifying the date format used in the
 #'  `init.csv`. Call [undid_date_formats()] to see a list of valid date formats.
@@ -18,7 +33,7 @@
 #' @param covariates A character vector specifying covariates to be considered
 #'  at each silo. If `FALSE` (default) uses covariates from the `init.csv`.
 #' @param freq_multiplier A numeric value or `FALSE` (default).
-#'  Specify if the frequency should be multiplied by a non-zero integer.
+#'  Specify if the frequency should be multiplied by a positive integer.
 #' @param weights A character indicating the weighting to use. The options are
 #'  `"none"`, `"diff"`, `"att"`, and `"both"`. The options reflect the levels at
 #'   which weights are applied. `"diff"` uses weights based off of the number
@@ -30,6 +45,9 @@
 #' @param filename A character filename for the created CSV file. Defaults to
 #'  `"empty_diff_df.csv"`
 #' @param filepath Filepath to save the CSV file. Defaults to `tempdir()`.
+#' @param implementation A character (vector) specifying how the silos adjust
+#'  for the covariates: `"blended"` (default), `"region"`, or both
+#'  (`c("blended", "region")` or `"both"`). See Details.
 #'
 #' @returns A data frame detailing the silo and time combinations for which
 #'  differences must be calculated in order to compute the aggregate ATT. A
@@ -50,11 +68,14 @@
 create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
                            freq_multiplier = FALSE, weights = "both",
                            filename = "empty_diff_df.csv",
-                           filepath = tempdir()) {
+                           filepath = tempdir(),
+                           implementation = "blended") {
 
   # Run filepaths and filename checks
   filepath <- .filename_filepath_check(filename, filepath)
-
+  implementation <- .parse_implementation(implementation)
+  weights <- .check_option(weights, "weights",
+                           c("none", "diff", "att", "both"))
 
   # Force freq to lowercase
   freq <- tolower(freq)
@@ -89,22 +110,29 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   # Process freq_multiplier and freq
   freq_string <- .parse_freq_freq_multiplier(freq, freq_multiplier)
 
-  # Consider the case of common adoption
-  common_adoption <- FALSE
-  staggered_adoption <- FALSE
-  if (length(unique(init_df$treatment_time)) == 2) {
-    diff_df <- .create_common_diff_df(init_df, date_format)
-    common_adoption <- TRUE
-    # Consider the case of staggered adoption
-  } else if (length(unique(init_df$treatment_time)) > 2) {
-    diff_df <- .create_staggered_diff_df(init_df, date_format, freq_string)
-    staggered_adoption <- TRUE
-  } else {
+  # The periods, and the period from which every silo is treated
+  if (length(unique(init_df$treatment_time)) < 2) {
     stop("Only one unique `treatment_time` value found (including controls).")
   }
+  init_df$treatment_date <- as.Date(NA)
+  treated <- init_df$treatment_time != "control"
+  init_df$treatment_date[treated] <- as.Date(
+    vapply(init_df$treatment_time[treated], .parse_string_to_date,
+           numeric(1), date_format = date_format), origin = "1970-01-01"
+  )
+  periods <- .analysis_periods(init_df$start_time[1], init_df$end_time[1],
+                               freq_string, init_df$treatment_date[treated])
+  init_df$gvar <- .match_treatment_times(init_df$treatment_date,
+                                         periods$starts)
+  .warn_shared_period(init_df[treated, ])
 
-
- # silo_name,treat,common_treatment_time,start_time,end_time,weights,diff_estimate,diff_var,diff_estimate_covariates,diff_var_covariates,covariates,date_format,freq,n,n_t,anonymize_size
+  # Under common adoption, every treated silo is treated in the same period
+  common_adoption <- length(unique(init_df$gvar[treated])) == 1
+  diff_df <- if (common_adoption) {
+    .create_common_diff_df(init_df, date_format)
+  } else {
+    .create_staggered_diff_df(init_df, date_format, periods$starts)
+  }
 
   # Add the diff_estimate columns, weights (and n & n_t), anon_size
   nrows <- nrow(diff_df)
@@ -113,6 +141,7 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   diff_df$diff_estimate_covariates <- rep(NA_real_, nrows)
   diff_df$diff_var_covariates <- rep(NA_real_, nrows)
   diff_df$weights <- rep(weights, nrows)
+  diff_df$implementation <- rep(implementation, nrows)
   diff_df$n <- rep(NA, nrows)
   diff_df$n_t <- rep(NA, nrows)
   diff_df$anonymize_size <- rep(NA, nrows)
@@ -143,14 +172,15 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
                            "diff_estimate", "diff_var",
                            "diff_estimate_covariates", "diff_var_covariates",
                            "covariates", "date_format", "freq",
-                           "n", "n_t", "anonymize_size")]
-  } else if (staggered_adoption) {
+                           "n", "n_t", "anonymize_size", "implementation")]
+  } else {
     diff_df <- diff_df[, c("silo_name", "gvar", "treat", "diff_times",
                            "gt", "RI", "start_time", "end_time",
                            "weights", "diff_estimate", "diff_var",
                            "diff_estimate_covariates", "diff_var_covariates",
                            "covariates", "date_format", "freq",
-                           "n", "n_t", "anonymize_size")]
+                           "n", "n_t", "anonymize_size", "treatment_times",
+                           "implementation")]
   }
 
   full_path <- file.path(filepath, filename)
@@ -176,165 +206,110 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
     freq_multiplier <- "1"
   } else if (is.numeric(freq_multiplier)) {
     freq_multiplier <- as.character(as.integer(freq_multiplier))
-    if (freq_multiplier == "0") {
-      stop("Ensure `freq_multiplier` is set to `FALSE` or a non-zero integer.")
+    if (as.integer(freq_multiplier) < 1) {
+      stop("Ensure `freq_multiplier` is set to `FALSE` or a positive integer.")
     }
     freq <- paste0(freq, "s")
   } else {
-    stop("Ensure `freq_multiplier` is set to `FALSE` or a non-zero integer.")
+    stop("Ensure `freq_multiplier` is set to `FALSE` or a positive integer.")
   }
   freq_string <- paste0(freq_multiplier, " ", freq)
   return(freq_string)
 }
 
 #' @keywords internal
-# Create empty_diff_df.csv for common treatment time
-.create_common_diff_df <- function(init_df, date_format) {
-  silo_name <- c()
-  treat <- c()
-  common_treatment_time <- rep(init_df[init_df$treatment_time != "control",
-                                       "treatment_time"][1], nrow(init_df))
-  start_time <- c()
-  end_time <- c()
-  for (silo in unique(init_df$silo_name)) {
-    if (init_df[init_df$silo_name == silo, "treatment_time"] != "control") {
-      treat <- c(treat, 1)
-    } else if (init_df[init_df$silo_name == silo,
-                       "treatment_time"] == "control") {
-      treat <- c(treat, 0)
-    }
-    start_time <- c(start_time, init_df[init_df$silo_name == silo,
-                                        "start_time"])
-    end_time <- c(end_time, init_df[init_df$silo_name == silo,
-                                    "end_time"])
-    silo_name <- c(silo_name, silo)
+#' Processes the `implementation` argument into the form that is written to the
+#' CSV file, in which several options are separated by semicolons
+.parse_implementation <- function(implementation) {
+  options <- c("blended", "region")
+  if (!is.character(implementation) || length(implementation) == 0) {
+    implementation <- NA
   }
-
-  diff_df <- data.frame(silo_name = silo_name, treat = treat,
-                        common_treatment_time = common_treatment_time,
-                        start_time = start_time, end_time = end_time)
-
-  # Transform to a legible date and then to the proper string
-  diff_df$start_time <- .parse_date_to_string(
-    as.Date(diff_df$start_time, origin = "1970-01-01"), date_format
-  )
-  diff_df$end_time <- .parse_date_to_string(
-    as.Date(diff_df$end_time, origin = "1970-01-01"), date_format
-  )
-
-  return(diff_df)
+  implementation <- unique(trimws(tolower(implementation)))
+  if (identical(implementation, "both") || identical(implementation, "all")) {
+    implementation <- options
+  }
+  if (!all(implementation %in% options)) {
+    stop("'implementation' must be \"blended\", \"region\", or both.")
+  }
+  return(paste(implementation, collapse = ";"))
 }
 
 #' @keywords internal
-# Create empty_diff_df.csv for staggered adoption
-.create_staggered_diff_df <- function(init_df, date_format, freq_string) {
-
-  # First grab all unique treatment times
-  init_df$treatment_time_date <- vapply(init_df$treatment_time, function(x) {
-    if (x != "control") {
-      return(.parse_string_to_date(x, date_format = date_format))
-    } else if (x == "control") {
-      return(NA)
-    }
-  }, FUN.VALUE = as.Date(NA, origin = "1970-01-01"))
-  all_treatment_times <- sort(as.Date(na.omit(init_df$treatment_time_date),
-                                      origin = "1970-01-01"))
-
-  # Grab start and end times
-  start <- init_df$start_time[1]
-  end <- init_df$end_time[1]
-  gt_control <- do.call(rbind,
-                        lapply(all_treatment_times, function(treatment_time) {
-                          times <- seq.Date(
-                            from = as.Date(
-                              treatment_time,
-                              origin = "1970-01-01"
-                            ),
-                            to = end, by = freq_string
-                          )
-                          data.frame(g = treatment_time, t = times)
-                        }))
-  gt_control <- unique(gt_control)
-
-  # Create an empty list to store diff_df subsets for each silo
-  diff_df_list <- list()
-  # Loop through each silo and create appropriate rows
-  for (silo in unique(init_df$silo_name)) {
-    treatment_time <- init_df[init_df$silo_name == silo, "treatment_time"]
-
-    if (treatment_time != "control") {
-      treatment_time <- .parse_string_to_date(treatment_time, date_format)
-      gt <- data.frame(g = treatment_time,
-                       t = seq.Date(from = treatment_time,
-                                    to = end, by = freq_string))
-      diff_times <- expand.grid(post = gt$t,
-                                pre = seq(treatment_time, length = 2,
-                                          by = paste0("-", freq_string))[2])
-      treat <- "1"
-    } else if (treatment_time == "control") {
-      gt <- gt_control
-      diff_times <- data.frame(post = NULL,
-                               pre = NULL)
-      for (g in unique(gt$g)) {
-        g <- as.Date(g, origin = "1970-01-01")
-        post_periods <- seq(from = g, to = end, by = freq_string)
-        pre_period <- seq(g, length = 2,
-                          by = paste0("-", freq_string))[2]
-        diff_times <- rbind(diff_times,
-                            expand.grid(post = post_periods,
-                                        pre = pre_period))
-      }
-      treat <- "0"
-    }
-    # Define number of rows for the subset, parse dates to strings
-    diff_times_nrows <- nrow(diff_times)
-    gvar_vector <- gt$g
-    t_vector <- .parse_date_to_string(gt$t, date_format)
-    post_vector <- .parse_date_to_string(diff_times$post, date_format)
-    pre_vector <- .parse_date_to_string(diff_times$pre, date_format)
-
-    # Create the diff_df subset for that silo
-    temp_df <- data.frame(silo_name = rep(silo, diff_times_nrows),
-                          gvar = gvar_vector,
-                          treat = rep(treat, diff_times_nrows),
-                          diff_times = paste(post_vector,
-                                             pre_vector, sep = ";"),
-                          gt = paste(.parse_date_to_string(gvar_vector,
-                                                           date_format),
-                                     t_vector, sep = ";"),
-                          stringsAsFactors = FALSE)
-    # Store the diff_df subset for each silo in list
-    diff_df_list[[length(diff_df_list) + 1]] <- temp_df
+#' Warns if two silos are treated at different times within the same period
+.warn_shared_period <- function(treated_df) {
+  first <- vapply(as.character(treated_df$gvar), function(g) {
+    min(as.numeric(treated_df$treatment_date)[treated_df$gvar == as.Date(g)])
+  }, numeric(1))
+  later <- as.numeric(treated_df$treatment_date) > first
+  if (any(later)) {
+    warning(paste0(
+      "THE ESTIMATES MAY BE BIASED: the following silos are treated later ",
+      "than another silo within the same period, so their observations from ",
+      "between the two treatment times count as treated: ",
+      paste(treated_df$silo_name[later], collapse = ", "),
+      ". Use a shorter period length (`freq`) that keeps these treatment ",
+      "times apart."
+    ))
   }
-  # Combine all the diff_df subsets of each silo into a final diff_df
-  diff_df <- do.call(rbind, diff_df_list)
+}
 
-  # Now add rows for RI
-  diff_df$RI <- rep(0, nrow(diff_df))
-  diff_df <- diff_df[order(diff_df$gvar), ]
-  ri_df_list <- list()
-  control_silo <- diff_df[diff_df$treat == "0", "silo_name"][1]
-  for (silo in unique(diff_df[diff_df$treat == "1", "silo_name"])) {
-    gvar <- unique(diff_df[diff_df$silo_name == silo, "gvar"])
-    gvars <- diff_df[
-      (diff_df$gvar != gvar) & (diff_df$silo_name == control_silo), "gvar"
-    ]
-    diff_times <- diff_df[
-      (diff_df$gvar != gvar) & (diff_df$silo_name == control_silo), "diff_times"
-    ]
-    gt <- diff_df[
-      (diff_df$gvar != gvar) & (diff_df$silo_name == control_silo), "gt"
-    ]
-    n <- length(gt)
-    temp_df <- data.frame(silo_name = rep(silo, n), gvar = gvars,
-                          treat = rep(-1, n), diff_times = diff_times, gt = gt,
-                          RI = rep(1, n))
-    ri_df_list[[length(ri_df_list) + 1]] <- temp_df
+#' @keywords internal
+# Create empty_diff_df.csv for common treatment time
+.create_common_diff_df <- function(init_df, date_format) {
+  treated <- init_df$treatment_time != "control"
+  as_string <- function(date) .parse_date_to_string(date, date_format)
+  return(data.frame(
+    silo_name = init_df$silo_name, treat = as.numeric(treated),
+    common_treatment_time = as_string(min(init_df$treatment_date[treated])),
+    start_time = as_string(init_df$start_time),
+    end_time = as_string(init_df$end_time)
+  ))
+}
+
+#' @keywords internal
+#' Create empty_diff_df.csv for staggered adoption. Every silo needs the change
+#' in its outcome between every period t from a treatment time g on and the
+#' period before g. The rows with `RI = 1` are differences of treated silos for
+#' the treatment times of other silos. They are used for the randomization
+#' inference and, with `notyet`, for the silo's part as a control.
+.create_staggered_diff_df <- function(init_df, date_format, starts) {
+  as_string <- function(date) .parse_date_to_string(date, date_format)
+  treatment_periods <- sort(unique(init_df$gvar))
+  cells <- do.call(rbind, lapply(match(treatment_periods, starts),
+                                 function(g) {
+    data.frame(gvar = starts[g], t = starts[g:length(starts)],
+               pre = starts[g - 1])
+  }))
+
+  # The rows of one silo for the treatment times `gvars`
+  silo_rows <- function(silo, gvars, treat, ri) {
+    rows <- cells[cells$gvar %in% gvars, ]
+    data.frame(silo_name = silo, gvar = rows$gvar, treat = treat,
+               diff_times = paste(as_string(rows$t), as_string(rows$pre),
+                                  sep = ";"),
+               gt = paste(as_string(rows$gvar), as_string(rows$t), sep = ";"),
+               RI = ri)
   }
-  ri_df <- do.call(rbind, ri_df_list)
-  diff_df <- rbind(diff_df, ri_df)
-  diff_df$gvar <- .parse_date_to_string(diff_df$gvar, date_format)
-  diff_df$start_time <- .parse_date_to_string(start, date_format)
-  diff_df$end_time <- .parse_date_to_string(end, date_format)
+  treated <- !is.na(init_df$gvar)
+  own <- do.call(rbind, lapply(seq_len(nrow(init_df)), function(i) {
+    if (treated[i]) {
+      silo_rows(init_df$silo_name[i], init_df$gvar[i], "1", 0)
+    } else {
+      silo_rows(init_df$silo_name[i], treatment_periods, "0", 0)
+    }
+  }))
+  own <- own[order(own$gvar), ]
+  other <- do.call(rbind, lapply(which(treated), function(i) {
+    silo_rows(init_df$silo_name[i],
+              treatment_periods[treatment_periods != init_df$gvar[i]], "-1", 1)
+  }))
+  diff_df <- rbind(own, other)
+  diff_df$gvar <- as_string(diff_df$gvar)
+  diff_df$start_time <- as_string(init_df$start_time[1])
+  diff_df$end_time <- as_string(init_df$end_time[1])
+  diff_df$treatment_times <- paste(
+    as_string(sort(unique(init_df$treatment_date))), collapse = ";"
+  )
   return(diff_df)
 }

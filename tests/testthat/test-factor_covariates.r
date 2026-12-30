@@ -154,7 +154,8 @@ test_that("an absent reference category does not produce NA estimates",
     silo_data$educ <- ifelse(silo_data$year %in% c("1990", "1991"),
                              rep_len(c("HS", "PhD"), n),
                              rep_len(c("HS", "College", "PhD"), n))
-    res <- run_stage_two_71(empty, silo_data)
+    expect_warning(res <- run_stage_two_71(empty, silo_data),
+                   "Collinear covariates were dropped.*educ_PhD")
 
     sub <- as.data.frame(silo_data[silo_data$year %in% c("1990", "1991"), ])
     sub$post <- as.numeric(sub$year == "1991")
