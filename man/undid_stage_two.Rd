@@ -66,16 +66,15 @@ categorical. Defaults to \code{NULL}.}
 A list of data frames. The first being the filled differences
 data frame, and the second being the trends data data frame. Use
 the suffix $diff_df to access the filled differences data frame, and
-use $trends_data to access the trends data data frame.
+use $trends_data to access the trends data data frame. For common adoption,
+the list only has the trends data data frame.
 }
 \description{
 Based on the information given in the received \code{empty_diff_df.csv},
 computes the appropriate differences in mean outcomes at the local silo
 and saves as \code{filled_diff_df_$silo_name.csv}. Also stores trends data
-as \code{trends_data_$silo_name.csv}. For common adoption with covariates, the
-trends data include the silo's covariate-adjusted time effects in the
-\code{lambda_covariates} column, which \code{undid_stage_three()} uses to compute the
-ATT.
+as \code{trends_data_$silo_name.csv}. For common adoption, only the trends data
+are computed and saved.
 }
 \details{
 Covariates at the local silo should be renamed to match the
@@ -94,6 +93,17 @@ dropped with a warning that reports the number of missing values in each
 affected column. Values in character or factor columns that are empty or
 contain only whitespace are treated as missing. Other values are not
 modified (e.g. leading or trailing whitespace is not removed).
+
+For common adoption, the trends data have these additional columns, which
+\code{undid_stage_three()} uses:
+\itemize{
+\item \code{lambda_covariates}: the covariate-adjusted time effects of the silo. Without
+covariates, \code{mean_outcome} is used instead.
+\item \code{diff_var} and \code{diff_var_covariates}: the variance of the difference between
+the two periods, without and with covariates, if there are only two periods.
+\item \code{weights}: the choice of weights made in \code{create_diff_df()}.
+\item \code{anonymize_size}: the value of \code{anonymize_size}, if used.
+}
 }
 \examples{
 # Load data

@@ -95,7 +95,7 @@ head(empty_diff_df, 4)
 
 ## 2. Stage Two: Silos
 
-The second stage function, `undid_stage_two()`, creates two CSV files. The first is the filled portion of the differences data frame for the respective silo. The second captures the mean (and the mean residualized by the specified covariates) of the outcome variable from the `start_time` to the `end_time` in intervals of `freq`.
+The second stage function, `undid_stage_two()`, creates two CSV files. The first is the filled portion of the differences data frame for the respective silo. The second captures the mean (and the mean residualized by the specified covariates) of the outcome variable from the `start_time` to the `end_time` in intervals of `freq`. In the case of common adoption, only the second CSV file is created.
 
 These are returned from `undid_stage_two()` as a list of two data frames which can be accessed by the suffixes of `$diff_df` and `$trends_data`, respectively.
 
@@ -120,7 +120,6 @@ empty_diff_filepath <- system.file("extdata/common", "empty_diff_df.csv",
 stage2 <- undid_stage_two(empty_diff_filepath, silo_name = "71",
                           silo_df = silo_data, time_column = "year",
                           outcome_column = "coll", silo_date_format = "yyyy")
-head(stage2$diff_df, 4)
 head(stage2$trends_data, 4)
 ```
 
@@ -129,6 +128,7 @@ head(stage2$trends_data, 4)
 ```{r}
 # Here we can see that calling `undid_stage_two()` for staggered adoption
 # is no different than calling `undid_stage_two()` for common adoption.
+# It also returns the filled differences data frame.
 silo_data <- silo71
 silo_data$year <- as.character(silo_data$year)
 empty_diff_filepath <- system.file("extdata/staggered", "empty_diff_df.csv",
@@ -156,14 +156,14 @@ With the `plot()` method for `UnDiDObj`, you can specify the `event` parameter a
 `ci` (defaults to 0.95) and the window for which you want to observe the event study plot can be restricted by setting `event_window = c(start, end)` where `start` and `end` are numeric values describing the periods before and after treatment time.
 The `plot()` method for also inherits standard parameters normally used in `plot()`.
 
-Further, you can access the diff matrix itself that is used to compute subaggregate ATTs and the aggregate ATT with `UnDiDObj$diff`. Likewise, you can access the trends data with `UnDiDObj$trends`.
+Further, for staggered adoption, you can access the diff matrix itself that is used to compute subaggregate ATTs and the aggregate ATT with `UnDiDObj$diff`. Likewise, you can access the trends data with `UnDiDObj$trends`.
 
 ### 3.1 Common Treatment Time (Stage Three)
 
 ```{r, fig.width=6, fig.height=4, out.width = "70%", dpi=300, fig.align="center"}
 # `undid_stage_three()`, given a `dir_path`, will search that folder
-# for all CSV files that begin with "filled_diff_df_" or "trends_data_"
-# and stitch them together in order to compute the group level ATTs,
+# for all CSV files that begin with "filled_diff_df_" (staggered adoption
+# only) or "trends_data_" and stitch them together in order to compute the group level ATTs,
 # aggregate ATT and associated standard errors and p-values.
 dir_path <- system.file("extdata/common", package = "undidR")
 results <- undid_stage_three(dir_path, covariates = FALSE, nperm = 399)

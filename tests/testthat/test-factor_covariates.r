@@ -138,11 +138,9 @@ test_that("character covariates in stage two match lm() (common)",
     silo_data$educ <- rep_len(c("HS", "College", "PhD"), nrow(silo_data))
     res <- run_stage_two_71(empty, silo_data)
 
-    df <- as.data.frame(silo_data)
-    df$post <- as.numeric(as.integer(df$year) >= 1991)
-    fit <- lm(coll ~ post + asian + black + male + educ, data = df)
-    expect_equal(res$diff_df$diff_estimate_covariates[1],
-                 unname(coef(fit)["post"]))
+    fit <- lm(coll ~ 0 + factor(year) + asian + black + male + educ,
+              data = silo_data)
+    expect_equal(res$trends_data$lambda_covariates, unname(coef(fit)[1:12]))
   }
 )
 

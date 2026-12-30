@@ -16,12 +16,13 @@ undid_stage_three(
   hc = "hc1",
   only = NULL,
   omit = NULL,
-  max_attempts = 100
+  max_attempts = 100,
+  ri_kernel_cutoff = 99
 )
 }
 \arguments{
 \item{dir_path}{A character specifying the filepath to the folder containing
-all of the filled diff df CSV files.}
+all of the filled diff df and trends data CSV files.}
 
 \item{agg}{A character which specifies the aggregation methodology for
 computing the aggregate ATT in the case of staggered adoption.
@@ -39,7 +40,7 @@ ATT is computed.}
 \item{weights}{A string, determines which of the weighting methodologies
 should be used. Options are: \code{"none"}, \code{"diff"}, \code{"att"}, or \code{"both"}.
 Defaults to \code{"both"}. If \code{NULL}, uses the weighting choice specified in the
-filled diff CSV files. Under common adoption, every option other than
+CSV files. Under common adoption, every option other than
 \code{"none"} weights by the number of observations of each silo and period.}
 
 \item{covariates}{A logical value (either \code{TRUE} or \code{FALSE}) which specifies
@@ -53,11 +54,11 @@ differences from treated silos should be used as controls when computing
 relevant sub-aggregate ATTs. Defaults to \code{FALSE}.}
 
 \item{nperm}{Number of random permutations of treatment assignment to use
-when calculating the randomization inference p-value. Defaults to \code{999}.}
+when calculating the randomization inference p-value. Defaults to \code{999}. If
+there are fewer, all of them are used.}
 
-\item{verbose}{A numeric value (or \code{NULL}) which toggles messages showing
-the progress of the randomization inference once every \code{verbose} iterations.
-Defaults to \code{100}.}
+\item{verbose}{No longer used, as the randomization inference is now fast.
+Kept so that existing code still runs.}
 
 \item{check_anon_size}{A logical value, which if \code{TRUE} displays which
 silos enabled the \code{anonymize_weights} argument in stage two, and their
@@ -71,9 +72,11 @@ estimator (HCCME) should be used. Options are \code{0}, \code{1}, \code{2}, \cod
 
 \item{omit}{A character vector of silos to omit. Defaults to \code{NULL}.}
 
-\item{max_attempts}{A numeric value. Sets the maximum number of attempts
-to find a new unique random permutations during the randomization
-inference procedure. Defaults to \code{100}.}
+\item{max_attempts}{No longer used. Kept so that existing code still runs.}
+
+\item{ri_kernel_cutoff}{The randomization inference p-values are
+kernel-smoothed if fewer than this number of permutations are used. Defaults
+to \code{99}. Use \code{NULL}, \code{FALSE} or \code{0} for no smoothing.}
 }
 \value{
 An UnDiDObj with S3 methods of \code{summary()}, \code{plot()},
@@ -83,7 +86,8 @@ An UnDiDObj with S3 methods of \code{summary()}, \code{plot()},
 Takes in all of the filled diff df CSV files and uses them to compute
 group level ATTs as well as the aggregate ATT and its standard errors
 and p-values. Also takes in the trends data CSV files and uses them
-to produce parallel trends and event study plots.
+to produce parallel trends and event study plots. Under common adoption,
+everything is computed from the trends data CSV files.
 }
 \details{
 Under common adoption, the aggregate ATT is the coefficient on the
@@ -91,6 +95,13 @@ treatment indicator in a regression of the time effects of every silo (from
 the trends data CSV files) on silo and time fixed effects, weighted by the
 number of observations of each silo and period. See Section 5.1 of Karim,
 Webb, Austin, and Strumpf (2026).
+
+The jackknife leaves out one silo at a time and is centered at the mean of
+the resulting estimates. It needs at least two treated and two control silos.
+The randomization inference p-value is the share of assignments of the
+treatment times (counting the actual one) with an estimate at least as large
+as the actual estimate in absolute value (MacKinnon and Webb, 2020). It is
+kernel-smoothed (Racine and MacKinnon, 2007) if there are few assignments.
 }
 \examples{
 
@@ -98,8 +109,7 @@ Webb, Austin, and Strumpf (2026).
 dir <- system.file("extdata/staggered", package = "undidR")
 \donttest{
    # Recommended: nperm >= 399 for reasonable precision
-   # (~15 seconds on typical hardware)
-   result <- undid_stage_three(dir, agg = "g", nperm = 399, verbose = NULL)
+   result <- undid_stage_three(dir, agg = "g", nperm = 399)
 
    # View the summary of results
    summary(result)

@@ -10,7 +10,7 @@ Implements difference-in-differences with unpoolable data.
 }
 \details{
 A framework for estimating difference-in-differences with unpoolable data,
-based on Karim, Webb, Austin, and Strumpf (2025).
+based on Karim, Webb, Austin, and Strumpf (2026).
 Supports common or staggered adoption, multiple groups, and the inclusion
 of covariates. Also computes p-values for the aggregate average treatment
 effect on the treated via the randomization inference procedure described

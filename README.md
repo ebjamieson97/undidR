@@ -15,7 +15,7 @@ status](https://www.r-pkg.org/badges/version/undidR)](https://CRAN.R-project.org
 The **undidR** package provides the framework for implementing
 difference-in-differences with unpoolable data (UNDID) developed in
 [Karim, Webb, Austin, and Strumpf
-(2025)](https://arxiv.org/abs/2403.15910v2). UNDID is designed to
+(2026)](https://arxiv.org/abs/2403.15910). UNDID is designed to
 estimate the average treatment effect on the treated (ATT) in settings
 where data from different silos cannot be pooled together (potentially
 for reasons of confidentiality). The package supports both common and
@@ -144,7 +144,7 @@ head(stage2$trends_data, 4)
 ``` r
 dir_path <- system.file("extdata/staggered", package = "undidR")
 results <- undid_stage_three(dir_path, agg = "g", covariates = TRUE,
-                             nperm = 399, hc = "hc0", verbose = NULL)
+                             nperm = 399, hc = "hc0")
 summary(results)
 #> 
 #>   Weighting: both
@@ -159,16 +159,16 @@ summary(results)
 #> 
 #> Aggregate Results:
 #>        ATT Std. Error    p-value RI p-value Jackknife SE Jackknife p-value
-#>  0.0727396 0.02600099 0.04893262 0.05012531   0.03619008        0.06960867
+#>  0.0727396 0.02600099 0.04893262      0.045   0.03617827        0.06953037
 #> 
 #> Subaggregate Results:
 #> Treatment Time              ATT         SE    p-value   RI p-val      JK SE   JK p-val     Weight
 #> -------------------------------------------------------------------------------------------------------------- 
-#> 1991                     0.0434     0.0252     0.0899     0.3258         NA         NA     0.2428
-#> 1993                     0.0478     0.0242     0.0528     0.4536         NA         NA     0.2305
-#> 1996                     0.0451     0.0353     0.2106     0.6065         NA         NA     0.0910
-#> 1997                     0.1322     0.0294     0.0001     0.0627     0.0532     0.0302     0.3863
-#> 1998                    -0.0812     0.0602     0.1937     0.2657         NA         NA     0.0494
+#> 1991                     0.0434     0.0252     0.0899     0.3450         NA         NA     0.2428
+#> 1993                     0.0478     0.0242     0.0528     0.4475         NA         NA     0.2305
+#> 1996                     0.0451     0.0353     0.2106     0.5700         NA         NA     0.0910
+#> 1997                     0.1322     0.0294     0.0001     0.0550     0.0525     0.0285     0.3863
+#> 1998                    -0.0812     0.0602     0.1937     0.3000         NA         NA     0.0494
 ```
 
 ``` r

@@ -100,7 +100,7 @@ test_that("common adoption matches the two-way fixed effects regression", {
                 weights = w))["d"]
       }, numeric(1))
       expect_equal(result$agg$jknife_se,
-                   sqrt(sum((jack - result$agg$att)^2) * 5 / 6))
+                   sqrt(sum((jack - mean(jack))^2) * 5 / 6))
 
       # Randomization inference over all 14 other assignments
       placebo <- apply(combn(names(silos), 2)[, -1], 2, function(treated) {
@@ -108,8 +108,14 @@ test_that("common adoption matches the two-way fixed effects regression", {
         coef(lm(lambda ~ d + silo + time, cells, weights = w))["d"]
       })
       expect_equal(result$specs$nperm, 14)
+      exceeds <- abs(placebo) >= abs(result$agg$att) * (1 - 1e-8)
+      h <- 1.575 * sd(placebo) * 14^(-4 / 9)
       expect_equal(result$agg$ri_pval,
-                   mean(abs(placebo) > abs(result$agg$att) * (1 + 1e-8)))
+                   mean(pnorm((abs(placebo) - abs(result$agg$att)) / h)))
+      result <- suppressWarnings(undid_stage_three(dir, covariates = covariates,
+                                                   weights = weights,
+                                                   ri_kernel_cutoff = NULL))
+      expect_equal(result$agg$ri_pval, (1 + sum(exceeds)) / 15)
     }
   }
 })
@@ -127,12 +133,27 @@ test_that("without covariates common adoption equals pooled estimation", {
 test_that("two silos and two periods use the variances of the differences", {
   silos <- simulate_silos(2, 1, c("2000", "2001"))
   dir <- run_silos(silos, 1, "2000", "2001", "2001")
+  expect_equal(sort(list.files(dir, "data|filled")),
+               c("trends_data_s1.csv", "trends_data_s2.csv"))
   result <- suppressWarnings(undid_stage_three(dir))
   diffs <- vapply(silos, function(df) {
     mean(df$y[df$time == "2001"]) - mean(df$y[df$time == "2000"])
   }, numeric(1))
   expect_equal(result$agg$att, unname(diffs[1] - diffs[2]))
-  expect_equal(result$agg$se, sqrt(sum(result$diff$diff_var)))
+  for (covariates in c(FALSE, TRUE)) {
+    result <- suppressWarnings(undid_stage_three(dir, covariates = covariates))
+    variances <- vapply(silos, function(df) {
+      formula <- if (covariates) y ~ time + x1 + x2 else y ~ time
+      fit <- lm(formula, df)
+      x <- model.matrix(fit)
+      bread <- solve(crossprod(x))
+      omega <- residuals(fit)^2 * nrow(x) / (nrow(x) - ncol(x))
+      (bread %*% crossprod(x, omega * x) %*% bread)[2, 2]
+    }, numeric(1))
+    expect_equal(result$agg$se, sqrt(sum(variances)))
+  }
+  # The jackknife needs two treated and two control silos
+  expect_true(is.na(result$agg$jknife_se))
 })
 
 test_that("periods are counted from a treatment time between two periods", {
@@ -155,21 +176,63 @@ test_that("periods are counted from a treatment time between two periods", {
                unname(coef(lm(y ~ d + silo + period, pooled))["d"]))
 })
 
-test_that("trends data from earlier versions work without covariates only", {
+test_that("stage three only needs the trends data for common adoption", {
   silos <- simulate_silos(4, 2, as.character(2000:2003))
-  dir <- run_silos(silos, 2, "2000", "2003", "2002")
-  expected <- suppressWarnings(undid_stage_three(dir))
+  dir <- run_silos(silos, 2, "2000", "2003", "2002", weights = "none",
+                   anonymize_weights = TRUE, anonymize_size = 3)
+  result <- suppressWarnings(undid_stage_three(dir, weights = NULL))
+  expect_equal(result$specs$weighting, "none")
+  expect_equal(result$specs[c("start_date", "end_date")],
+               list(start_date = "2000", end_date = "2003"))
+  expect_null(result$diff)
+  expect_output(
+    suppressMessages(suppressWarnings(undid_stage_three(
+      dir, check_anon_size = TRUE
+    ))),
+    "s4 +3"
+  )
+
+  # Filled diff files that earlier versions wrote are ignored
+  diff_df <- read.csv(file.path(dir, "empty_diff_df.csv"))
+  write.csv(diff_df[1, ], file.path(dir, "filled_diff_df_s1.csv"),
+            row.names = FALSE, quote = FALSE)
+  expect_equal(suppressWarnings(undid_stage_three(dir, weights = NULL))$agg$att,
+               result$agg$att)
+
+  # Covariates that some silo did not consider
   path <- file.path(dir, "trends_data_s3.csv")
   trends <- read.csv(path)
   trends$lambda_covariates <- NULL
   write.csv(trends, path, row.names = FALSE, quote = FALSE)
-
-  expect_equal(suppressWarnings(undid_stage_three(dir))$agg$att,
-               expected$agg$att)
   expect_error(undid_stage_three(dir, covariates = TRUE),
                "`lambda_covariates` found in the trends data of: s3")
-  file.remove(path)
-  expect_error(undid_stage_three(dir), "No trends data CSV file found for: s3")
+  expect_error(undid_stage_three(dir, only = c("s1", "s2")),
+               "Found 0 untreated silos and 2 treated silos")
+})
+
+test_that("trends data alone are not enough for staggered adoption", {
+  dir <- tempfile("staggered_")
+  dir.create(dir)
+  expect_error(undid_stage_three(dir), "No filled diff df CSV files found")
+  files <- list.files(system.file("extdata/staggered", package = "undidR"),
+                      "^trends_data", full.names = TRUE)
+  file.copy(files, dir)
+  expect_error(undid_stage_three(dir), "No filled diff df CSV files found")
+})
+
+test_that("the jackknife p-value has one degree of freedom less than silos", {
+  silos <- simulate_silos(5, 3, as.character(2000:2003))
+  dir <- run_silos(silos, 3, "2000", "2003", "2002")
+  cells <- first_stage_lm(silos, 3, "2002", FALSE)
+  result <- suppressWarnings(undid_stage_three(dir))
+  jack <- vapply(names(silos), function(silo) {
+    coef(lm(lambda ~ d + silo + time, cells[cells$silo != silo, ],
+            weights = n))["d"]
+  }, numeric(1))
+  expect_equal(result$agg$jknife_se,
+               sqrt(sum((jack - mean(jack))^2) * 4 / 5))
+  expect_equal(result$agg$jknife_pval,
+               2 * pt(-abs(result$agg$att / result$agg$jknife_se), 4))
 })
 
 test_that("covariates that are constant within periods or collinear are left
@@ -184,16 +247,4 @@ test_that("covariates that are constant within periods or collinear are left
                unname(coef(fit)[1:4]))
   expect_equal(.time_effects(silo, "trend", periods),
                as.vector(tapply(silo$outcome, silo$time, mean)))
-})
-
-test_that("draws of treated silos are distinct and exclude the observed one", {
-  set.seed(1)
-  for (n_silos in c(6, 30)) { # all sets listed, sets sampled
-    nperm <- if (n_silos == 6) 19 else 500
-    draws <- .draw_treated_silos(n_silos, 1:3, nperm)
-    keys <- apply(draws, 2, paste, collapse = "-")
-    expect_equal(length(unique(keys)), nperm)
-    expect_false("1-2-3" %in% keys)
-    expect_true(all(apply(draws, 2, function(d) length(unique(d)) == 3)))
-  }
 })

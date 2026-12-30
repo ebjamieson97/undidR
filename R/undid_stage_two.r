@@ -3,10 +3,8 @@
 #' Based on the information given in the received `empty_diff_df.csv`,
 #' computes the appropriate differences in mean outcomes at the local silo
 #' and saves as `filled_diff_df_$silo_name.csv`. Also stores trends data
-#' as `trends_data_$silo_name.csv`. For common adoption with covariates, the
-#' trends data include the silo's covariate-adjusted time effects in the
-#' `lambda_covariates` column, which `undid_stage_three()` uses to compute the
-#' ATT.
+#' as `trends_data_$silo_name.csv`. For common adoption, only the trends data
+#' are computed and saved.
 #'
 #' @details Covariates at the local silo should be renamed to match the
 #' spelling used in the `empty_diff_df.csv`.
@@ -24,6 +22,15 @@
 #' affected column. Values in character or factor columns that are empty or
 #' contain only whitespace are treated as missing. Other values are not
 #' modified (e.g. leading or trailing whitespace is not removed).
+#'
+#' For common adoption, the trends data have these additional columns, which
+#' `undid_stage_three()` uses:
+#' * `lambda_covariates`: the covariate-adjusted time effects of the silo. Without
+#'   covariates, `mean_outcome` is used instead.
+#' * `diff_var` and `diff_var_covariates`: the variance of the difference between
+#'   the two periods, without and with covariates, if there are only two periods.
+#' * `weights`: the choice of weights made in `create_diff_df()`.
+#' * `anonymize_size`: the value of `anonymize_size`, if used.
 #'
 #' @param empty_diff_filepath A character filepath to the `empty_diff_df.csv`.
 #' @param silo_name A character indicating the name of the local silo. Ensure
@@ -61,7 +68,8 @@
 #' @returns A list of data frames. The first being the filled differences
 #' data frame, and the second being the trends data data frame. Use
 #' the suffix $diff_df to access the filled differences data frame, and
-#' use $trends_data to access the trends data data frame.
+#' use $trends_data to access the trends data data frame. For common adoption,
+#' the list only has the trends data data frame.
 #'
 #' @examples
 #' # Load data
@@ -115,6 +123,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
 
   diff_df <- .read_diff_df(empty_diff_filepath, silo_name = silo_name,
                            stage = 2)
+  common_adoption <- "common_treatment_time" %in% names(diff_df)
 
   # Parse the factor arg (validated against the covariates further below)
   factor_cols <- .parse_factor_arg(factor)
@@ -246,7 +255,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   }
 
   # Fill staggered adoption diff_df
-  if ("diff_times" %in% names(diff_df)) {
+  if (!common_adoption) {
     diff_df <- .fill_diff_df_staggered(silo_df, diff_df, covariate_cols,
                                        anonymize_size, anonymize_weights)
     periods <- seq.Date(as.Date(diff_df$start_time[1], origin = "1970-01-01"),
@@ -257,8 +266,8 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
     } else {
       treatment_time <- "control"
     }
-    # Or fill common adoption diff_df
-  } else if ("common_treatment_time" %in% names(diff_df)) {
+    # Common adoption only needs the trends_data
+  } else {
     # Match the dates of the silo to the periods of the analysis
     periods <- .common_adoption_periods(diff_df)
     next_period <- seq.Date(max(periods), length.out = 2,
@@ -269,13 +278,20 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
     silo_df$time <- as.Date(sapply(silo_df$time,
                                    function(x) date_dict[[as.character(x)]]),
                             origin = "1970-01-01")
-    diff_df <- .fill_diff_df_common(silo_df[silo_df$time %in% periods, ],
-                                    diff_df, covariate_cols,
-                                    anonymize_size, anonymize_weights)
+    silo_df <- silo_df[silo_df$time %in% periods, ]
+    post <- silo_df$time >= diff_df$common_treatment_time[1]
+    if (all(post) || !any(post)) {
+      stop(paste("Pre-treatment n. obs:", sum(!post),
+                 "\nPost-treatment n. obs:", sum(post),
+                 "\nNeed at least one obs on both sides of treatment."))
+    }
 
     # Indicate treatment time for trends_data
-    if (as.character(as.integer(diff_df$treat[1])) == "1") {
-      treatment_time <- diff_df$common_treatment_time[1]
+    if (diff_df$treat[1] == 1) {
+      treatment_time <- .parse_date_to_string(
+        as.Date(diff_df$common_treatment_time[1], origin = "1970-01-01"),
+        diff_df$date_format[1]
+      )
     } else {
       treatment_time <- "control"
     }
@@ -288,16 +304,21 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   trends_data <- .fill_trends_data(silo_df, diff_df, covariates,
                                    covariate_cols, silo_name, treatment_time,
                                    periods, anonymize_size, anonymize_weights)
-  # Under common adoption, stage three uses the estimated time effects. Without
-  # covariates these are the mean outcomes.
-  if ("common_treatment_time" %in% names(diff_df)) {
-    trends_data$lambda_covariates <- if (identical(covariate_cols, "none")) {
-      NA_real_
-    } else {
-      .time_effects(silo_df, covariate_cols, periods)
-    }
+  if (common_adoption) {
+    trends_data <- .add_common_columns(trends_data, silo_df, post,
+                                       covariate_cols, periods,
+                                       diff_df$weights[1],
+                                       diff_df$anonymize_size[1])
   }
+
   # Save as csv, print filepath, return dataframe
+  full_path_trends <- file.path(filepath, trends_filename)
+  write.csv(trends_data, full_path_trends, row.names = FALSE, quote = FALSE,
+            fileEncoding = "UTF-8")
+  if (common_adoption) {
+    message(trends_filename, " saved to: ", full_path_trends)
+    return(list(trends_data = trends_data))
+  }
   date_format <- diff_df$date_format[1]
   diff_df$start_time <- .parse_date_to_string(
                                               as.Date(diff_df$start_time,
@@ -308,12 +329,9 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
                                                     origin = "1970-01-01"),
                                             date_format)
   full_path_diff <- file.path(filepath, diff_filename)
-  full_path_trends <- file.path(filepath, trends_filename)
   write.csv(diff_df, full_path_diff, row.names = FALSE, quote = FALSE,
             fileEncoding = "UTF-8")
   message(diff_filename, " saved to: ", full_path_diff)
-  write.csv(trends_data, full_path_trends, row.names = FALSE, quote = FALSE,
-            fileEncoding = "UTF-8")
   message(trends_filename, " saved to: ", full_path_trends)
 
   return(list(diff_df = diff_df, trends_data = trends_data))
@@ -556,61 +574,33 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
 }
 
 #' @keywords internal
-# Fill the empty_diff_df for common adoption during stage two
-.fill_diff_df_common <- function(silo_df, diff_df, covariates,
-                                 anonymize_size, anonymize_weights) {
-
-  treatment_time <- diff_df$common_treatment_time[1]
-  weights <- diff_df$weights[1]
-  date_format <- diff_df$date_format[1]
-
-
-  x <- silo_df$time
-  x <- ifelse(x >= treatment_time, 1, 0)
-  count_post <- sum(x == 1)
-  count_pre <- sum(x == 0)
-  x <- cbind(1, x)
-  y <- as.numeric(silo_df$outcome)
-  if (count_post == 0 || count_pre == 0) {
-    stop(paste("Pre-treatment n. obs:", count_pre, "\nPost-treatment n. obs:",
-               count_post,
-               "\nNeed at least one obs on both sides of treatment."))
+# Adds what stage three needs under common adoption to the trends_data
+.add_common_columns <- function(trends_data, silo_df, post, covariate_cols,
+                                periods, weights, anonymize_size) {
+  has_covariates <- !identical(covariate_cols, "none")
+  trends_data$lambda_covariates <- if (has_covariates) {
+    .time_effects(silo_df, covariate_cols, periods)
+  } else {
+    NA_real_
   }
 
-  if (weights %in% c("diff", "both")) {
-    w <- count_pre + count_post
-    if (anonymize_weights == TRUE) {
-      w <- max(c(anonymize_size,
-                 anonymize_size * round(w / anonymize_size)))
+  # With two silos and two periods, the standard error of the ATT comes from
+  # the variances of the silos' differences between the two periods
+  trends_data$diff_var <- NA_real_
+  trends_data$diff_var_covariates <- NA_real_
+  if (length(unique(silo_df$time)) == 2) {
+    x <- cbind(1, post)
+    y <- as.numeric(silo_df$outcome)
+    trends_data$diff_var <- .regress(x, y)$beta_hat_se^2
+    if (has_covariates) {
+      x <- cbind(x, as.matrix(silo_df[, covariate_cols, drop = FALSE]))
+      trends_data$diff_var_covariates <-
+        .regress(.ensure_full_rank(x), y)$beta_hat_se^2
     }
-    diff_df$n[1] <- w
   }
-  if (weights %in% c("att", "both")) {
-    w <- count_post
-    if (anonymize_weights == TRUE) {
-      w <- max(c(anonymize_size,
-                 anonymize_size * round(w / anonymize_size)))
-    }
-    diff_df$n_t[1] <- w
-  }
-
-  reg <- .regress(x, y)
-  diff_df$diff_estimate[1] <- reg$beta_hat
-  diff_df$diff_var[1] <- (reg$beta_hat_se)^2
-  if (!identical(covariates, "none")) {
-    x <- cbind(x, as.matrix(silo_df[, covariates, drop = FALSE]))
-    x <- .ensure_full_rank(x)
-    reg <- .regress(x, y)
-    diff_df$diff_estimate_covariates[1] <- reg$beta_hat
-    diff_df$diff_var_covariates[1] <- (reg$beta_hat_se)^2
-  }
-
-  diff_df$common_treatment_time <- .parse_date_to_string(
-    as.Date(diff_df$common_treatment_time, origin = "1970-01-01"), date_format
-  )
-  diff_df$start_time <- as.Date(diff_df$start_time, origin = "1970-01-01")
-  diff_df$end_time <- as.Date(diff_df$end_time, origin = "1970-01-01")
-  return(diff_df)
+  trends_data$weights <- weights
+  trends_data$anonymize_size <- anonymize_size
+  return(trends_data)
 }
 
 #' @keywords internal

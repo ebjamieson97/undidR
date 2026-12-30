@@ -17,7 +17,10 @@ test_that("`undid_stage_two()` processes common adoption properly",
                                        package = "undidR")
     df <- undid_stage_two(empty_diff_filepath, "71", silo71, "year", "coll",
                           "yyyy")
-    expect_equal(df$diff_df$diff_estimate[1], 0.0587978333042113)
+    expect_equal(names(df), "trends_data")
+    expect_equal(df$trends_data$mean_outcome[1], 0.306122448979592)
+    expect_equal(df$trends_data$lambda_covariates[1], 0.363207595997559)
+    expect_equal(unique(df$trends_data$weights), "both")
   }
 )
 

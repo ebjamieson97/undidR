@@ -11,16 +11,14 @@
 
 #' @keywords internal
 #' Arranges the silos' time effects into one row per silo and period
-.common_adoption_cells <- function(diff_df, trends, covariates, weights) {
+.common_adoption_cells <- function(trends, covariates, weights) {
 
-  no_trends <- setdiff(diff_df$silo_name, trends$silo_name)
-  if (length(no_trends) > 0) {
-    stop(paste("No trends data CSV file found for:",
-               paste(no_trends, collapse = ", "),
-               "\nCommon adoption requires both the filled diff df and the",
-               "trends data CSV file of every silo."))
+  treated <- trends$treatment_time != "control"
+  if (all(treated) || !any(treated)) {
+    stop(paste("Found", length(unique(trends$silo_name[!treated])),
+               "untreated silos and", length(unique(trends$silo_name[treated])),
+               "treated silos.\nUnable to compute aggregate ATT."))
   }
-  trends <- trends[trends$silo_name %in% diff_df$silo_name, ]
   lambda <- if (covariates) trends$lambda_covariates else trends$mean_outcome
   if (is.null(lambda)) {
     lambda <- rep(NA_real_, nrow(trends))
@@ -33,8 +31,12 @@
                "using this version of undidR, or set `covariates = FALSE`."))
   }
 
-  treatment_time <- as.Date(diff_df$common_treatment_time[1],
-                            origin = "1970-01-01")
+  first <- which(treated)[1]
+  treatment_time <- as.Date(
+    .parse_string_to_date(trends$treatment_time[first],
+                          trends$date_format[first]),
+    origin = "1970-01-01"
+  )
   if (!treatment_time %in% trends$time) {
     stop(paste("No period in the trends data CSV files starts at the treatment",
                "time.\nRerun `undid_stage_two()` with this version of undidR."))
@@ -50,7 +52,7 @@
     time = trends$time,
     lambda = lambda,
     w = if (weights == "none") 1 else trends$n,
-    treated = trends$silo_name %in% diff_df$silo_name[diff_df$treat == 1],
+    treated = treated,
     post = trends$time >= treatment_time
   )
 
@@ -138,7 +140,8 @@
 
 #' @keywords internal
 #' Runs stage three calculations for common adoption
-.common_adoption_compute <- function(diff_df, cells, nperm, hc) {
+.common_adoption_compute <- function(trends, cells, covariates, nperm, hc,
+                                     ri_kernel_cutoff) {
 
   reg <- .common_adoption_regression(cells, hc = hc)
   if (is.na(reg$beta_hat)) {
@@ -149,11 +152,15 @@
   # standard error comes from the variances of the two silos' differences
   if (nrow(cells) == 4 && length(unique(cells$silo_name)) == 2 &&
         length(unique(cells$time)) == 2 && hc == "hc1") {
-    reg$beta_hat_se <- sqrt(sum(diff_df$y_var))
+    column <- if (covariates) "diff_var_covariates" else "diff_var"
+    diff_var <- trends[[column]][!duplicated(trends$silo_name)]
+    if (!is.null(diff_var)) {
+      reg$beta_hat_se <- sqrt(sum(diff_var))
+    }
   }
 
   jackknife <- .common_adoption_jackknife(cells, reg$beta_hat)
-  ri <- .common_adoption_ri(cells, reg$beta_hat, nperm)
+  ri <- .common_adoption_ri(cells, reg$beta_hat, nperm, ri_kernel_cutoff)
   return(data.frame(agg_att = reg$beta_hat, agg_att_se = reg$beta_hat_se,
                     agg_att_pval = reg$beta_hat_pval,
                     agg_att_jknife_se = jackknife$se,
@@ -162,24 +169,49 @@
 }
 
 #' @keywords internal
-#' Cluster jackknife: re-estimates beta without each of the silos in turn
+#' Cluster jackknife: beta without each of the silos in turn. After taking
+#' deviations from the silo means, the regression on time effects and treatment
+#' depends on sums over the silos only, so leaving out a silo amounts to
+#' subtracting its part.
 .common_adoption_jackknife <- function(cells, att) {
-  atts <- vapply(unique(cells$silo_name), function(silo) {
-    .common_adoption_regression(cells[cells$silo_name != silo, ])$beta_hat
-  }, numeric(1))
-  atts <- atts[!is.na(atts)]
-  n <- length(atts)
-  if (n < 2) {
+  silos <- unique(cells$silo_name)
+  n_treated <- length(unique(cells$silo_name[cells$treated]))
+  if (!.enough_silos_for_jackknife(n_treated, length(silos) - n_treated)) {
     return(list(se = NA_real_, pval = NA_real_))
   }
-  se <- sqrt(sum((atts - att)^2) * ((n - 1) / n))
-  return(list(se = se, pval = 2 * (1 - pt(abs(att / se), n - 1))))
+
+  silo <- match(cells$silo_name, silos)
+  times <- unique(cells$time)
+  periods <- seq_along(times)
+  d <- length(times) + 1
+  y <- length(times) + 2
+  z <- cbind(outer(cells$time, times, "==") + 0, cells$treated * cells$post,
+             cells$lambda)
+  silo_means <- rowsum(cells$w * z, silo) / as.vector(rowsum(cells$w, silo))
+  z <- sqrt(cells$w) * (z - silo_means[silo, , drop = FALSE])
+  total <- crossprod(z)
+  # Treatment is not identified if the effects explain (almost) all of it
+  minimum <- 1e-11 * sum(cells$w * cells$treated * cells$post)
+
+  atts <- vapply(seq_along(silos), function(s) {
+    m <- total - crossprod(z[silo == s, , drop = FALSE])
+    # The time effects are collinear, as the silo means are taken out
+    b <- qr.coef(qr(m[periods, periods, drop = FALSE], tol = 1e-10),
+                 m[periods, c(d, y), drop = FALSE])
+    b[is.na(b)] <- 0
+    ss_d <- m[d, d] - sum(m[periods, d] * b[, 1])
+    if (ss_d <= minimum) {
+      return(NA_real_)
+    }
+    (m[d, y] - sum(m[periods, d] * b[, 2])) / ss_d
+  }, numeric(1))
+  return(.jackknife_se_pval(atts[!is.na(atts)], att))
 }
 
 #' @keywords internal
-#' Randomization inference: reassigns treatment to other sets of silos, as many
+#' Randomization inference: assigns treatment to other sets of silos, as many
 #' as were actually treated
-.common_adoption_ri <- function(cells, att, nperm) {
+.common_adoption_ri <- function(cells, att, nperm, ri_kernel_cutoff) {
   silos <- unique(cells$silo_name)
   has_both <- vapply(silos, function(silo) {
     length(unique(cells$post[cells$silo_name == silo])) == 2
@@ -190,59 +222,20 @@
                   paste(silos[!has_both], collapse = ", ")))
     return(list(pval = NA_real_, nperm = NA_real_))
   }
-
-  observed <- which(silos %in% cells$silo_name[cells$treated])
-  k <- length(observed)
-  n_unique_assignments <- choose(length(silos), k) - 1
-  if (nperm > n_unique_assignments) {
-    warning(paste("'nperm' was set to", nperm, "but only",
-                  n_unique_assignments, "exist.\nSetting nperm = ",
-                  n_unique_assignments))
-    nperm <- n_unique_assignments
-  }
-  if (nperm < 399) {
-    warning("'nperm' is less than 399.")
-  }
-  draws <- .draw_treated_silos(length(silos), observed, nperm)
+  assigned <- t(.ri_assignments(
+    as.numeric(silos %in% cells$silo_name[cells$treated]), nperm
+  ))
 
   # The treatment indicator of an assignment is the sum over its treated silos
   # of 1(silo, post), so beta for every assignment follows from the residuals
   # of these silo-specific indicators
   effects <- .two_way_effects(cells)
-  e_resid <- effects$residuals(outer(cells$silo_name, silos, "==") * cells$post)
+  silo_post <- outer(cells$silo_name, silos, "==") * cells$post
+  e_resid <- effects$residuals(silo_post)
   y_resid <- effects$residuals(cells$lambda)
-  assigned <- matrix(0, nrow = length(silos), ncol = nperm)
-  assigned[cbind(as.vector(draws), rep(seq_len(nperm), each = k))] <- 1
-  att_ri <- as.vector(crossprod(assigned, crossprod(e_resid, y_resid))) /
-    colSums(assigned * (crossprod(e_resid) %*% assigned))
-
-  # The tolerance keeps rounding from turning ties into larger values
-  larger <- abs(att_ri) > abs(att) * (1 + sqrt(.Machine$double.eps))
-  return(list(pval = mean(larger), nperm = nperm))
-}
-
-#' @keywords internal
-#' Draws `nperm` different sets of treated silos (one per column), none of them
-#' the observed set
-.draw_treated_silos <- function(n_silos, observed, nperm) {
-  k <- length(observed)
-  if (choose(n_silos, k) <= 10 * nperm + 1) {
-    sets <- utils::combn(n_silos, k)
-    sets <- sets[, colSums(sets != observed) > 0, drop = FALSE]
-    return(sets[, sample.int(ncol(sets), nperm), drop = FALSE])
-  }
-  seen <- new.env(hash = TRUE, parent = emptyenv())
-  seen[[paste(observed, collapse = "-")]] <- TRUE
-  sets <- matrix(0L, nrow = k, ncol = nperm)
-  i <- 1
-  while (i <= nperm) {
-    set <- sort(sample.int(n_silos, k))
-    key <- paste(set, collapse = "-")
-    if (is.null(seen[[key]])) {
-      seen[[key]] <- TRUE
-      sets[, i] <- set
-      i <- i + 1
-    }
-  }
-  return(sets)
+  ss_d <- colSums(assigned * (crossprod(e_resid) %*% assigned))
+  ss_d[ss_d <= 1e-11 * colSums(assigned * colSums(cells$w * silo_post))] <- NA
+  att_ri <- as.vector(crossprod(assigned, crossprod(e_resid, y_resid))) / ss_d
+  return(list(pval = .ri_pvalue(att_ri, att, ri_kernel_cutoff),
+              nperm = ncol(assigned)))
 }
