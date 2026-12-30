@@ -23,6 +23,7 @@
 * The trends data have the new columns `lambda_covariates` (the covariate-adjusted time effects, which replace `mean_outcome_residualized`), `diff_var`, `diff_var_covariates`, `weights`, `anonymize_size`, and `implementation`.
 * Fixed: under staggered adoption, if the data had several dates within a period, the trends data only used the observations dated on the first day of each period.
 * `plot()` has the new option `plot_type = "conditional2"`, which shows the change of each treated silo since the period before treatment next to that of its control silos, and the new arguments `treated_silos`, `controls`, `weights`, and `groupmin`. With covariates, the plots now show the covariate-adjusted time effects. Event study confidence intervals are only drawn for estimates from at least three treated silos (`groupmin = 3`).
+* `weights` in `undid_stage_three()` now defaults to the choice made in `create_diff_df()`, which is `"both"` unless another one was given.
 * `undid_stage_two()` now treats infinite values as missing and warns about covariates that it leaves out because they are collinear.
 
 # undidR 3.0.3

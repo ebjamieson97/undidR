@@ -55,10 +55,10 @@
 #'  then all give one ATT for each policy.
 #' @param weights A string, determines which of the weighting methodologies
 #'  should be used. Options are: `"none"`, `"diff"`, `"att"`, or `"both"`.
-#'  Defaults to `"both"`. `"diff"` weights the control silos of each ATT(r,t) by
+#'  Defaults to the choice made in [create_diff_df()], which is `"both"` unless
+#'  another one was given. `"diff"` weights the control silos of each ATT(r,t) by
 #'  their numbers of observations, `"att"` weights the ATT(r,t)'s by the numbers
-#'  of treated observations, and `"both"` does both. If `NULL`, uses the
-#'  weighting choice specified in the CSV files. Under common adoption, every
+#'  of treated observations, and `"both"` does both. Under common adoption, every
 #'  option other than `"none"` weights by the number of observations of each silo
 #'  and period.
 #' @param covariates A logical value (either `TRUE` or `FALSE`) which specifies
@@ -122,7 +122,7 @@
 #' }
 #' @importFrom stats ave na.omit pnorm pt runif sd
 #' @export
-undid_stage_three <- function(dir_path, agg = "cohort", weights = "both",
+undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
                               covariates = FALSE, notyet = FALSE,
                               nperm = 999, verbose = 500,
                               check_anon_size = FALSE, hc = "hc1",
@@ -250,7 +250,8 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = "both",
   policies <- .parse_policies(treated_policies, treated_silos, by_policy)
   pool <- if (by_policy && combine_policies) policy_weighting
   if (is.null(weights)) {
-    weights <- source$weights[1]
+    # (files of earlier versions may not have the choice of stage one)
+    weights <- na.omit(c(source$weights, "both"))[1]
   }
   weights <- .check_option(weights, "weights",
                            c("none", "diff", "att", "both"))

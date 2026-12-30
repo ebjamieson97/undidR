@@ -315,3 +315,18 @@ test_that("plot method works with common adoption data", {
   # Event study should work
   expect_silent(plot(result, event = TRUE))
 })
+test_that("the weights default to the choice made in stage one", {
+  for (weights in c("both", "none", "att")) {
+    # staggered, and common adoption, which only uses the trends data
+    for (times in list(staggered_times,
+                       replace(staggered_times, 1:4, "2002"))) {
+      dir <- run_stages(simulate_staggered(), times, "2000", "2006",
+                        weights = weights)
+      default <- undid_stage_three(dir, nperm = 399, verbose = NULL)
+      chosen <- undid_stage_three(dir, weights = weights, nperm = 399,
+                                  verbose = NULL)
+      expect_equal(default$specs$weighting, weights)
+      expect_equal(default$agg$att, chosen$agg$att)
+    }
+  }
+})

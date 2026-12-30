@@ -7,7 +7,7 @@
 undid_stage_three(
   dir_path,
   agg = "cohort",
-  weights = "both",
+  weights = NULL,
   covariates = FALSE,
   notyet = FALSE,
   nperm = 999,
@@ -48,10 +48,10 @@ then all give one ATT for each policy.}
 
 \item{weights}{A string, determines which of the weighting methodologies
 should be used. Options are: \code{"none"}, \code{"diff"}, \code{"att"}, or \code{"both"}.
-Defaults to \code{"both"}. \code{"diff"} weights the control silos of each ATT(r,t) by
+Defaults to the choice made in \code{\link[=create_diff_df]{create_diff_df()}}, which is \code{"both"} unless
+another one was given. \code{"diff"} weights the control silos of each ATT(r,t) by
 their numbers of observations, \code{"att"} weights the ATT(r,t)'s by the numbers
-of treated observations, and \code{"both"} does both. If \code{NULL}, uses the
-weighting choice specified in the CSV files. Under common adoption, every
+of treated observations, and \code{"both"} does both. Under common adoption, every
 option other than \code{"none"} weights by the number of observations of each silo
 and period.}
 
