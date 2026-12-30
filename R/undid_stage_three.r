@@ -51,15 +51,15 @@
 #' @param nperm Number of random permutations of treatment assignment to use
 #'  when calculating the randomization inference p-value. Defaults to `999`. If
 #'  there are fewer, all of them are used.
-#' @param verbose No longer used, as the randomization inference is now fast.
-#'  Kept so that existing code still runs.
+#' @param verbose A numeric value (or `NULL`) which toggles messages showing
+#'  the progress of the randomization inference once every `verbose` iterations.
+#'  Defaults to `500`. Only applies to staggered adoption.
 #' @param check_anon_size A logical value, which if `TRUE` displays which
 #'  silos enabled the `anonymize_weights` argument in stage two, and their
 #'  respective `anonymize_size` values. Defaults to `FALSE`.
 #' @param hc Specify which heteroskedasticity-consistent covariance matrix
 #'  estimator (HCCME) should be used. Options are `0`, `1`, `2`, `3`, and
 #'  `4` (or `"hc0"`, `"hc1"`, `"hc2"`, `"hc3"`, `"hc4"`). Defaults to `"hc1"`.
-#' @param max_attempts No longer used. Kept so that existing code still runs.
 #' @param ri_kernel_cutoff The randomization inference p-values are
 #'  kernel-smoothed if fewer than this number of permutations are used. Defaults
 #'  to `99`. Use `NULL`, `FALSE` or `0` for no smoothing.
@@ -90,10 +90,9 @@
 #' @export
 undid_stage_three <- function(dir_path, agg = "g", weights = "both",
                               covariates = FALSE, notyet = FALSE,
-                              nperm = 999, verbose = 100,
+                              nperm = 999, verbose = 500,
                               check_anon_size = FALSE, hc = "hc1",
-                              only = NULL, omit = NULL, max_attempts = 100,
-                              ri_kernel_cutoff = 99) {
+                              only = NULL, omit = NULL, ri_kernel_cutoff = 99) {
 
   # Check logical args
   args <- list(
@@ -110,6 +109,12 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
   notyet <- args$notyet
   covariates <- args$covariates
   check_anon_size <- args$check_anon_size
+
+  # Check verbose
+  if (!is.null(verbose) &&
+        !(is.numeric(verbose) && length(verbose) == 1 && verbose >= 1)) {
+    stop("'verbose' must be a number of at least 1 or NULL.")
+  }
 
   # Define agg options
   agg_options <- c("silo", "g", "gt", "sgt", "time", "none")
@@ -366,7 +371,8 @@ undid_stage_three <- function(dir_path, agg = "g", weights = "both",
     results <- data.frame(time_since_treatment = iterable)
   }
   results <- .stage_three_compute(diff_df, nperm, hc, agg, iterable, results,
-                                  weights, randomize, notyet, ri_kernel_cutoff)
+                                  weights, randomize, notyet, ri_kernel_cutoff,
+                                  verbose)
 
   results <- create_undid_object(results, weights, agg, covariates,
                                  notyet, hc, diff_df, trends)
@@ -848,7 +854,8 @@ plot.UnDiDObj <- function(x, event = FALSE,
 #' @keywords internal
 #' Runs stage three calculations
 .stage_three_compute <- function(diff_df, nperm, hc, agg, iterable, results,
-                                 weights, randomize, notyet, ri_kernel_cutoff) {
+                                 weights, randomize, notyet, ri_kernel_cutoff,
+                                 verbose) {
 
   # Set up results data frame
   results <- cbind(
@@ -936,7 +943,7 @@ plot.UnDiDObj <- function(x, event = FALSE,
   results <- .staggered_jackknife(results, data, agg, weights)
   if (randomize) {
     results <- .staggered_ri(results, data, weights, notyet, nperm,
-                             ri_kernel_cutoff)
+                             ri_kernel_cutoff, verbose)
   }
 
   # Convert gvar to string for display purposes

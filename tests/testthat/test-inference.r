@@ -103,7 +103,8 @@ test_that("one silo stands in for a treated silo in all of its periods", {
 
   set.seed(1)
   labels <- suppressWarnings(.ri_assignments(data$label, 59))
-  sub <- .staggered_placebos(labels, data, "none", FALSE)$sub
+  picks <- .stand_in_silos(labels, data)
+  sub <- .staggered_placebos(labels, picks, data, "none", FALSE)$sub
   # The stand-in's number follows from the estimate of any period
   controls <- apply(labels, 1, function(l) mean((1:6)[l == Inf]))
   period <- as.numeric(sub(".*;", "", iterable))
@@ -158,4 +159,29 @@ test_that("randomization inference p-values", {
   expect_equal(.parse_ri_kernel_cutoff(50), 50)
   expect_error(.parse_ri_kernel_cutoff(TRUE), "'ri_kernel_cutoff' must be")
   expect_error(.parse_ri_kernel_cutoff(-1), "'ri_kernel_cutoff' must be")
+})
+
+test_that("progress messages of the randomization inference", {
+  run <- function(...) {
+    messages <- character()
+    withCallingHandlers(
+      result <- undid_stage_three(staggered_dir, ...),
+      message = function(m) {
+        messages <<- c(messages, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }
+    )
+    list(messages = messages, result = result)
+  }
+  expect_equal(run()$messages, "Completed 500 of 999 permutations\n")
+  expect_equal(run(nperm = 700, verbose = 300)$messages,
+               sprintf("Completed %d of 700 permutations\n", c(300, 600)))
+  expect_length(run(verbose = NULL)$messages, 0)
+  # The messages do not change the results
+  p <- lapply(list(NULL, 70), function(verbose) {
+    set.seed(1)
+    run(verbose = verbose, agg = "sgt")$result$agg$ri_pval
+  })
+  expect_equal(p[[1]], p[[2]])
+  expect_error(undid_stage_three(staggered_dir, verbose = 0), "'verbose' must")
 })

@@ -10,7 +10,7 @@
   * Randomization inference p-values now count the actual assignment and ties, so they can no longer be zero. They are kernel-smoothed ([Racine and MacKinnon, 2007](https://doi.org/10.1016/j.csda.2006.11.013)) if fewer than 99 permutations are used. This cutoff can be changed with the new argument `ri_kernel_cutoff`.
   * If there are at most `nperm` other assignments of the treatment times, all of them are used.
   * For `agg = "sgt"`, the silo that takes the place of a treated silo in a permutation is now the same in all periods.
-  * Both are now much faster. The arguments `verbose` and `max_attempts` are no longer used, but are still accepted.
+  * Both are now much faster. `verbose` now defaults to `500`, and the argument `max_attempts` is removed, as it is no longer needed.
 
 # undidR 3.0.3
 * `undid_stage_two()` now accepts categorical covariates. Character and factor covariates are automatically converted into dummy variables, omitting a reference category (the lowest level for factors, otherwise the first category after sorting).

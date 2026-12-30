@@ -81,7 +81,7 @@ head(stage2$trends_data, 4)
 ```{r}
 dir_path <- system.file("extdata/staggered", package = "undidR")
 results <- undid_stage_three(dir_path, agg = "g", covariates = TRUE,
-                             nperm = 399, hc = "hc0")
+                             nperm = 399, hc = "hc0", verbose = NULL)
 summary(results)
 ```
 

@@ -11,12 +11,11 @@ undid_stage_three(
   covariates = FALSE,
   notyet = FALSE,
   nperm = 999,
-  verbose = 100,
+  verbose = 500,
   check_anon_size = FALSE,
   hc = "hc1",
   only = NULL,
   omit = NULL,
-  max_attempts = 100,
   ri_kernel_cutoff = 99
 )
 }
@@ -57,8 +56,9 @@ relevant sub-aggregate ATTs. Defaults to \code{FALSE}.}
 when calculating the randomization inference p-value. Defaults to \code{999}. If
 there are fewer, all of them are used.}
 
-\item{verbose}{No longer used, as the randomization inference is now fast.
-Kept so that existing code still runs.}
+\item{verbose}{A numeric value (or \code{NULL}) which toggles messages showing
+the progress of the randomization inference once every \code{verbose} iterations.
+Defaults to \code{500}. Only applies to staggered adoption.}
 
 \item{check_anon_size}{A logical value, which if \code{TRUE} displays which
 silos enabled the \code{anonymize_weights} argument in stage two, and their
@@ -71,8 +71,6 @@ estimator (HCCME) should be used. Options are \code{0}, \code{1}, \code{2}, \cod
 \item{only}{A character vector of silos to include. Defaults to \code{NULL}.}
 
 \item{omit}{A character vector of silos to omit. Defaults to \code{NULL}.}
-
-\item{max_attempts}{No longer used. Kept so that existing code still runs.}
 
 \item{ri_kernel_cutoff}{The randomization inference p-values are
 kernel-smoothed if fewer than this number of permutations are used. Defaults

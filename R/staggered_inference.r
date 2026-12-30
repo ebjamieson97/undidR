@@ -138,9 +138,28 @@
 }
 
 #' @keywords internal
+#' For agg = "silo" and "sgt". An assignment does not say which silo takes the
+#' place of which treated silo, so one of the silos that it gives the same
+#' treatment time is picked at random, and used for all of the periods of the
+#' treated silo. Returns one row per assignment and one column per stratum.
+.stand_in_silos <- function(labels, data) {
+  if (is.null(data$stratum_silo)) {
+    return(NULL)
+  }
+  treated_silos <- unique(data$stratum_silo)
+  picks <- vapply(data$label[treated_silos], function(g) {
+    score <- matrix(runif(length(labels)), nrow(labels))
+    max.col((labels == g) * (1 + score), ties.method = "first")
+  }, integer(nrow(labels)))
+  picks <- matrix(picks, nrow(labels))
+  return(picks[, match(data$stratum_silo, treated_silos), drop = FALSE])
+}
+
+#' @keywords internal
 #' Estimates under other assignments of the treatment times: `labels` has one
-#' row per assignment and one column per silo, Inf for the never treated
-.staggered_placebos <- function(labels, data, weights, notyet) {
+#' row per assignment and one column per silo, Inf for the never treated.
+#' `picks` are the silos from .stand_in_silos().
+.staggered_placebos <- function(labels, picks, data, weights, notyet) {
   # Sums over the control silos: never treated or, with `notyet`, not treated
   # at time t either
   control <- lapply(data$sums, function(values) {
@@ -166,16 +185,6 @@
       out %*% data$in_stratum
     })
   } else {
-    # An assignment does not say which silo takes the place of which treated
-    # silo. One of the silos that it gives the same treatment time is picked at
-    # random, and used for all of the periods of the treated silo.
-    treated_silos <- unique(data$stratum_silo)
-    picks <- vapply(data$label[treated_silos], function(g) {
-      score <- matrix(stats::runif(length(labels)), nrow(labels))
-      max.col((labels == g) * (1 + score), ties.method = "first")
-    }, integer(nrow(labels)))
-    picks <- matrix(picks, nrow(labels))
-    picks <- picks[, match(data$stratum_silo, treated_silos), drop = FALSE]
     treated <- lapply(data$sums, function(values) {
       own <- values %*% data$in_stratum
       matrix(own[cbind(as.vector(picks), as.vector(col(picks)))], nrow(picks))
@@ -187,14 +196,29 @@
 #' @keywords internal
 #' Fills in the randomization inference p-values
 .staggered_ri <- function(results, data, weights, notyet, nperm,
-                          ri_kernel_cutoff) {
+                          ri_kernel_cutoff, verbose) {
   labels <- .ri_assignments(data$label, nperm)
   nperm <- nrow(labels)
+  picks <- .stand_in_silos(labels, data)
 
-  # In batches, to limit the memory used
-  batches <- split(seq_len(nperm), ceiling(seq_len(nperm) / 500))
-  placebos <- lapply(batches, function(batch) {
-    .staggered_placebos(labels[batch, , drop = FALSE], data, weights, notyet)
+  # In batches of at most 500, to limit the memory used. A batch also ends
+  # wherever a progress message is due.
+  message_at <- if (is.null(verbose)) {
+    numeric(0)
+  } else {
+    round(verbose) * seq_len(nperm %/% round(verbose))
+  }
+  ends <- sort(unique(c(500 * seq_len(nperm %/% 500), message_at, nperm)))
+  starts <- c(1, ends[-length(ends)] + 1)
+  placebos <- lapply(seq_along(ends), function(i) {
+    batch <- starts[i]:ends[i]
+    estimates <- .staggered_placebos(labels[batch, , drop = FALSE],
+                                     picks[batch, , drop = FALSE],
+                                     data, weights, notyet)
+    if (ends[i] %in% message_at) {
+      message(sprintf("Completed %d of %d permutations", ends[i], nperm))
+    }
+    estimates
   })
   sub <- do.call(rbind, lapply(placebos, `[[`, "sub"))
   agg <- unlist(lapply(placebos, `[[`, "agg"))
