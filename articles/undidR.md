@@ -26,7 +26,8 @@ Schematic of the UNDID framework.
 
 The following sections detail some examples of implementing **undidR**
 at each of its three stages for both staggered and common adoption
-scenarios.
+scenarios. The formulas are in the article [Under the
+hood](https://ebjamieson97.github.io/undidR/articles/details.md).
 
 ## 1. Stage One: Initialize
 
@@ -47,18 +48,13 @@ or when calling
 via the `covariates` parameter.
 
 The choice of weights is also set during the initialization stage. The
-options of weights are one of: `"none"`, `"diff"`, `"att"`, or `"both"`.
-Each of these options describes levels at which the weights are applied.
-The `"diff"` option uses weights based off of the number of observations
-(treated and untreated) associated with each contrast (difference) at
-each silo. The weights are used when computing the subaggregate ATTs
-from the differences. The counts of these observations are recorded
-during stage two and kept in the `n` column of the `diff_df` CSV files.
-Likewise, the number of observations after treatment time are stored in
-the `n_t` column. The `"att"` weighting option uses the number of
-post-treatment observations from treated silos associated with each
-subaggregate ATT as weights when computing the aggregate ATT from the
-subaggregate ATTs.
+options of weights are one of: `"none"`, `"diff"`, `"att"`, or `"both"`
+(the default). The `"diff"` option weights the control silos of each
+ATT(r,t) by their numbers of observations. The `"att"` option weights
+the ATT(r,t)’s by the numbers of treated observations when they are
+averaged. See
+[Weighting](https://ebjamieson97.github.io/undidR/articles/details.html#weighting)
+for the formulas.
 
 The `implementation` argument of
 [`create_diff_df()`](https://ebjamieson97.github.io/undidR/reference/create_diff_df.md)
@@ -82,7 +78,7 @@ init <- create_init_csv(silo_names = c("73", "46", "71", "58"),
                         end_times = "2000",
                         treatment_times = c("control", "control",
                                             "1991", "1991"))
-#> init.csv saved to: /tmp/RtmpoaPe0f/init.csv
+#> init.csv saved to: /tmp/RtmpBzsK5w/init.csv
 init
 #>   silo_name start_time end_time treatment_time
 #> 1        73       1989     2000        control
@@ -97,7 +93,7 @@ init_filepath <- normalizePath(file.path(tempdir(), "init.csv"),
                                winslash = "/", mustWork = FALSE)
 empty_diff_df <- create_diff_df(init_filepath, date_format = "yyyy",
                                 freq = "yearly", weights = "both")
-#> empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv
+#> empty_diff_df.csv saved to: /tmp/RtmpBzsK5w/empty_diff_df.csv
 empty_diff_df
 #>   silo_name treat common_treatment_time start_time end_time weights
 #> 1        73     0                  1991       1989     2000    both
@@ -130,7 +126,7 @@ init <- create_init_csv(silo_names = c("73", "46", "54", "23", "86", "32",
                         treatment_times = c(rep("control", 6),
                                             "1991", "1993", "1996", "1997",
                                             "1997", "1998"))
-#> init.csv saved to: /tmp/RtmpoaPe0f/init.csv
+#> init.csv saved to: /tmp/RtmpBzsK5w/init.csv
 init
 #>    silo_name start_time end_time treatment_time
 #> 1         73       1989     2000        control
@@ -153,7 +149,7 @@ init_filepath <- normalizePath(file.path(tempdir(), "init.csv"),
 empty_diff_df <- create_diff_df(init_filepath, date_format = "yyyy",
                                 freq = "yearly", weights = "both",
                                 covariates = c("asian", "black", "male"))
-#> empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv
+#> empty_diff_df.csv saved to: /tmp/RtmpBzsK5w/empty_diff_df.csv
 head(empty_diff_df, 4)
 #>   silo_name gvar treat diff_times        gt RI start_time end_time weights
 #> 1        73 1991     0  1991;1990 1991;1991  0       1989     2000    both
@@ -225,8 +221,8 @@ missing.
 
 ``` r
 
-# When calling `undid_stage_two()`, ensure that the `time_column` of
-# the `silo_df` contains only character values, i.e. date strings.
+# The `time_column` of the `silo_df` can have date strings (as here), dates, or
+# numeric years.
 silo_data <- silo71
 silo_data$year <- as.character(silo_data$year)
 empty_diff_filepath <- system.file("extdata/common", "empty_diff_df.csv",
@@ -234,7 +230,7 @@ empty_diff_filepath <- system.file("extdata/common", "empty_diff_df.csv",
 stage2 <- undid_stage_two(empty_diff_filepath, silo_name = "71",
                           silo_df = silo_data, time_column = "year",
                           outcome_column = "coll", silo_date_format = "yyyy")
-#> trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv
+#> trends_data_71.csv saved to: /tmp/RtmpBzsK5w/trends_data_71.csv
 #> This is the only file needed from this silo for common adoption. There is no filled_diff_df_71.csv.
 head(stage2$trends_data, 4)
 #>   silo_name treatment_time time mean_outcome lambda_covariates       covariates
@@ -268,8 +264,8 @@ empty_diff_filepath <- system.file("extdata/staggered", "empty_diff_df.csv",
 stage2 <- undid_stage_two(empty_diff_filepath, silo_name = "71",
                           silo_df = silo_data, time_column = "year",
                           outcome_column = "coll", silo_date_format = "yyyy")
-#> filled_diff_df_71.csv saved to: /tmp/RtmpoaPe0f/filled_diff_df_71.csv
-#> trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv
+#> filled_diff_df_71.csv saved to: /tmp/RtmpBzsK5w/filled_diff_df_71.csv
+#> trends_data_71.csv saved to: /tmp/RtmpBzsK5w/trends_data_71.csv
 head(stage2$diff_df, 4)
 #>   silo_name gvar treat diff_times        gt RI start_time end_time weights
 #> 1        71 1991     1  1991;1990 1991;1991  0       1989     2000    both
@@ -691,7 +687,7 @@ print(citation("undidR"), bibtex = TRUE)
 #>   }
 ```
 
-Karim, S., Webb, M., Austin, N., and Strumpf, E. 2024.
+Karim, S., Webb, M., Austin, N., and Strumpf, E. 2026.
 Difference-in-Differences with Unpoolable Data.
 <https://arxiv.org/abs/2403.15910>
 

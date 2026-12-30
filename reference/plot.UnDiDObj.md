@@ -42,6 +42,7 @@ plot(
 - ci:
 
   Numeric between 0 and 1 specifying confidence level. Default is 0.95.
+  No intervals are drawn with `ci = 0`.
 
 - lwd:
 

@@ -39,6 +39,6 @@ undid_date_formats()
 #> [13] "%Y"      
 #> 
 #> $Other_Formats
-#> [1] "ddmonyyyy" "yyyym00"  
+#> [1] "ddmonyyyy" "yyyym00"   "mm/yyyy"   "mm-yyyy"   "mmyyyy"   
 #> 
 ```

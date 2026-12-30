@@ -42,7 +42,8 @@ create_diff_df(
 - covariates:
 
   A character vector specifying covariates to be considered at each
-  silo. If `FALSE` (default) uses covariates from the `init.csv`.
+  silo. If `FALSE` (default) uses the covariates in the column
+  `covariates` of the `init.csv`, separated by semicolons.
 
 - freq_multiplier:
 
@@ -128,7 +129,7 @@ create_diff_df(
   date_format = "yyyy",
   freq = "yearly"
 )
-#> empty_diff_df.csv saved to: /tmp/RtmpHvMbKO/empty_diff_df.csv
+#> empty_diff_df.csv saved to: /tmp/RtmpbWQtQ2/empty_diff_df.csv
 #>     silo_name gvar treat diff_times        gt RI start_time end_time weights
 #> 1          73 1991     0  1991;1990 1991;1991  0       1989     2000    both
 #> 2          73 1991     0  1992;1990 1991;1992  0       1989     2000    both

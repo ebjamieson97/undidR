@@ -105,7 +105,7 @@
   silos are now grey and share one entry of the legend. With covariates,
   the plots now show the covariate-adjusted time effects. Event study
   confidence intervals are only drawn for estimates from at least three
-  treated silos (`groupmin = 3`).
+  treated silos (`groupmin = 3`), and not at all with `ci = 0`.
 - `weights` in
   [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
   now defaults to the choice made in
@@ -114,6 +114,33 @@
 - [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
   now treats infinite values as missing and warns about covariates that
   it leaves out because they are collinear.
+- CSV files:
+  - Fixed: silo names that look like numbers, such as `"01"` or
+    `"1.50"`, names with a comma, such as `"Washington, DC"`, and dates
+    that start with a zero in formats such as `"ddmmyyyy"` were changed
+    when the files were read.
+  - [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+    stops if the folder has two files of the same silo, such as a file
+    that was downloaded twice, and warns about names in `only` and
+    `omit` that are not silos in the data. Both were ignored before.
+  - Empty rows, which spreadsheet programs can add, are ignored.
+  - [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+    warns about silos that are left out because only one of their two
+    files is in the folder, and stops if the files of some silos were
+    made with another `empty_diff_df.csv` that has other periods.
+    Before, it gave an ATT without saying so.
+  - Clearer messages about files that are missing, have semicolons
+    instead of commas, or are not saved as UTF-8.
+  - Dates in the `init.csv` can have days and months with one digit,
+    such as 1/1/2000. The covariates in it can be separated by
+    semicolons or commas.
+- New vignette on the methods,
+  [`vignette("details", package = "undidR")`](https://ebjamieson97.github.io/undidR/articles/details.md).
+- [`undid_date_formats()`](https://ebjamieson97.github.io/undidR/reference/undid_date_formats.md)
+  now also lists `"mm/yyyy"`, `"mm-yyyy"`, and `"mmyyyy"`. The time
+  column in
+  [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+  can also be `POSIXct`.
 
 ## undidR 3.0.3
 

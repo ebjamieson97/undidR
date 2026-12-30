@@ -1,45 +1,63 @@
 # Package index
 
-## All functions
+## Stage One: Initialize
 
-- [`coef(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/coef.UnDiDObj.md)
-  :
-
-  Extract coefficients from `UnDiDObj`
-
-- [`create_diff_df()`](https://ebjamieson97.github.io/undidR/reference/create_diff_df.md)
-  :
-
-  Creates the `empty_diff_df.csv`
+The coordinator creates the CSV file that is sent to every silo.
 
 - [`create_init_csv()`](https://ebjamieson97.github.io/undidR/reference/create_init_csv.md)
   :
 
   Creates the `init.csv`
 
-- [`plot(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/plot.UnDiDObj.md)
+- [`create_diff_df()`](https://ebjamieson97.github.io/undidR/reference/create_diff_df.md)
   :
 
-  Plot method for `UnDiDObj`
+  Creates the `empty_diff_df.csv`
 
-- [`print(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/print.UnDiDObj.md)
-  :
+- [`undid_date_formats()`](https://ebjamieson97.github.io/undidR/reference/undid_date_formats.md)
+  : Shows valid date formats
 
-  Print method for `UnDiDObj`
+## Stage Two: Silos
 
-- [`silo71`](https://ebjamieson97.github.io/undidR/reference/silo71.md)
-  : Example merit data
+Every silo runs this function on its own data and sends the CSV files
+back.
+
+- [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+  : Runs UNDID stage two procedures
+
+## Stage Three: Analysis
+
+The coordinator computes the results from the CSV files of all silos.
+
+- [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+  : Computes UNDID results
+
+## Results and Plots
+
+[`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+returns its results as an `UnDiDObj`, which has these methods.
 
 - [`summary(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/summary.UnDiDObj.md)
   :
 
   Summary method for `UnDiDObj`
 
-- [`undid_date_formats()`](https://ebjamieson97.github.io/undidR/reference/undid_date_formats.md)
-  : Shows valid date formats
+- [`print(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/print.UnDiDObj.md)
+  :
 
-- [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
-  : Computes UNDID results
+  Print method for `UnDiDObj`
 
-- [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
-  : Runs UNDID stage two procedures
+- [`coef(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/coef.UnDiDObj.md)
+  :
+
+  Extract coefficients from `UnDiDObj`
+
+- [`plot(`*`<UnDiDObj>`*`)`](https://ebjamieson97.github.io/undidR/reference/plot.UnDiDObj.md)
+  :
+
+  Plot method for `UnDiDObj`
+
+## Example Data
+
+- [`silo71`](https://ebjamieson97.github.io/undidR/reference/silo71.md)
+  : Example merit data

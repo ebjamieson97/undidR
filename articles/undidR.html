@@ -5,7 +5,13 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>undidR • undidR</title>
-<script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<!-- mathjax math --><script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script><script>
+  window.MathJax = {
+    chtml: {
+      fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
+    }
+  };
+</script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
@@ -28,8 +34,9 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="active nav-item"><a class="nav-link" href="../articles/undidR.html">Get started</a></li>
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Functions</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/details.html">Details</a></li>
+<li class="active nav-item"><a class="nav-link" href="../articles/undidR.html">Examples</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -81,7 +88,7 @@ Schematic of the UNDID framework.
 </div>
 <p>The following sections detail some examples of implementing
 <strong>undidR</strong> at each of its three stages for both staggered
-and common adoption scenarios.</p>
+and common adoption scenarios. The formulas are in the article <a href="details.html">Under the hood</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="stage-one-initialize">1. Stage One: Initialize<a class="anchor" aria-label="anchor" href="#stage-one-initialize"></a>
@@ -99,18 +106,11 @@ formats within the <strong>undidR</strong> package call
 parameter.</p>
 <p>The choice of weights is also set during the initialization stage.
 The options of weights are one of: <code>"none"</code>,
-<code>"diff"</code>, <code>"att"</code>, or <code>"both"</code>. Each of
-these options describes levels at which the weights are applied. The
-<code>"diff"</code> option uses weights based off of the number of
-observations (treated and untreated) associated with each contrast
-(difference) at each silo. The weights are used when computing the
-subaggregate ATTs from the differences. The counts of these observations
-are recorded during stage two and kept in the <code>n</code> column of
-the <code>diff_df</code> CSV files. Likewise, the number of observations
-after treatment time are stored in the <code>n_t</code> column. The
-<code>"att"</code> weighting option uses the number of post-treatment
-observations from treated silos associated with each subaggregate ATT as
-weights when computing the aggregate ATT from the subaggregate ATTs.</p>
+<code>"diff"</code>, <code>"att"</code>, or <code>"both"</code> (the
+default). The <code>"diff"</code> option weights the control silos of
+each ATT(r,t) by their numbers of observations. The <code>"att"</code>
+option weights the ATT(r,t)’s by the numbers of treated observations
+when they are averaged. See <a href="details.html#weighting">Weighting</a> for the formulas.</p>
 <p>The <code>implementation</code> argument of
 <code><a href="../reference/create_diff_df.html">create_diff_df()</a></code> sets how the silos adjust for covariates
 under staggered adoption. With <code>"blended"</code> (the default),
@@ -132,7 +132,7 @@ in stage three. Without covariates, the two are the same.</p>
 <span>                        end_times <span class="op">=</span> <span class="st">"2000"</span>,</span>
 <span>                        treatment_times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"control"</span>,</span>
 <span>                                            <span class="st">"1991"</span>, <span class="st">"1991"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpoaPe0f/init.csv</span></span>
+<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpBzsK5w/init.csv</span></span>
 <span><span class="va">init</span></span>
 <span><span class="co">#&gt;   silo_name start_time end_time treatment_time</span></span>
 <span><span class="co">#&gt; 1        73       1989     2000        control</span></span>
@@ -147,7 +147,7 @@ in stage three. Without covariates, the two are the same.</p>
 <span>                               winslash <span class="op">=</span> <span class="st">"/"</span>, mustWork <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">empty_diff_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_diff_df.html">create_diff_df</a></span><span class="op">(</span><span class="va">init_filepath</span>, date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span>
 <span>                                freq <span class="op">=</span> <span class="st">"yearly"</span>, weights <span class="op">=</span> <span class="st">"both"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv</span></span>
+<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpBzsK5w/empty_diff_df.csv</span></span>
 <span><span class="va">empty_diff_df</span></span>
 <span><span class="co">#&gt;   silo_name treat common_treatment_time start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        73     0                  1991       1989     2000    both</span></span>
@@ -179,7 +179,7 @@ in stage three. Without covariates, the two are the same.</p>
 <span>                        treatment_times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="fl">6</span><span class="op">)</span>,</span>
 <span>                                            <span class="st">"1991"</span>, <span class="st">"1993"</span>, <span class="st">"1996"</span>, <span class="st">"1997"</span>,</span>
 <span>                                            <span class="st">"1997"</span>, <span class="st">"1998"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpoaPe0f/init.csv</span></span>
+<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpBzsK5w/init.csv</span></span>
 <span><span class="va">init</span></span>
 <span><span class="co">#&gt;    silo_name start_time end_time treatment_time</span></span>
 <span><span class="co">#&gt; 1         73       1989     2000        control</span></span>
@@ -202,7 +202,7 @@ in stage three. Without covariates, the two are the same.</p>
 <span><span class="va">empty_diff_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_diff_df.html">create_diff_df</a></span><span class="op">(</span><span class="va">init_filepath</span>, date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span>
 <span>                                freq <span class="op">=</span> <span class="st">"yearly"</span>, weights <span class="op">=</span> <span class="st">"both"</span>,</span>
 <span>                                covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"asian"</span>, <span class="st">"black"</span>, <span class="st">"male"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv</span></span>
+<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpBzsK5w/empty_diff_df.csv</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">empty_diff_df</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   silo_name gvar treat diff_times        gt RI start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        73 1991     0  1991;1990 1991;1991  0       1989     2000    both</span></span>
@@ -266,8 +266,8 @@ treated as missing.</p>
 <h3 id="common-treatment-time-stage-two">2.1 Common Treatment Time (Stage Two)<a class="anchor" aria-label="anchor" href="#common-treatment-time-stage-two"></a>
 </h3>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># When calling `undid_stage_two()`, ensure that the `time_column` of</span></span>
-<span><span class="co"># the `silo_df` contains only character values, i.e. date strings.</span></span>
+<code class="sourceCode R"><span><span class="co"># The `time_column` of the `silo_df` can have date strings (as here), dates, or</span></span>
+<span><span class="co"># numeric years.</span></span>
 <span><span class="va">silo_data</span> <span class="op">&lt;-</span> <span class="va">silo71</span></span>
 <span><span class="va">silo_data</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">silo_data</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
 <span><span class="va">empty_diff_filepath</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata/common"</span>, <span class="st">"empty_diff_df.csv"</span>,</span>
@@ -275,7 +275,7 @@ treated as missing.</p>
 <span><span class="va">stage2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_two.html">undid_stage_two</a></span><span class="op">(</span><span class="va">empty_diff_filepath</span>, silo_name <span class="op">=</span> <span class="st">"71"</span>,</span>
 <span>                          silo_df <span class="op">=</span> <span class="va">silo_data</span>, time_column <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                          outcome_column <span class="op">=</span> <span class="st">"coll"</span>, silo_date_format <span class="op">=</span> <span class="st">"yyyy"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv</span></span>
+<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpBzsK5w/trends_data_71.csv</span></span>
 <span><span class="co">#&gt; This is the only file needed from this silo for common adoption. There is no filled_diff_df_71.csv.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">trends_data</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   silo_name treatment_time time mean_outcome lambda_covariates       covariates</span></span>
@@ -308,8 +308,8 @@ treated as missing.</p>
 <span><span class="va">stage2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_two.html">undid_stage_two</a></span><span class="op">(</span><span class="va">empty_diff_filepath</span>, silo_name <span class="op">=</span> <span class="st">"71"</span>,</span>
 <span>                          silo_df <span class="op">=</span> <span class="va">silo_data</span>, time_column <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                          outcome_column <span class="op">=</span> <span class="st">"coll"</span>, silo_date_format <span class="op">=</span> <span class="st">"yyyy"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; filled_diff_df_71.csv saved to: /tmp/RtmpoaPe0f/filled_diff_df_71.csv</span></span>
-<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv</span></span>
+<span><span class="co">#&gt; filled_diff_df_71.csv saved to: /tmp/RtmpBzsK5w/filled_diff_df_71.csv</span></span>
+<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpBzsK5w/trends_data_71.csv</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">diff_df</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   silo_name gvar treat diff_times        gt RI start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        71 1991     1  1991;1990 1991;1991  0       1989     2000    both</span></span>
@@ -724,7 +724,7 @@ the two packages draw different permutations.</p>
 <span><span class="co">#&gt;     note = {R package version 4.0.0},</span></span>
 <span><span class="co">#&gt;     url = {https://doi.org/10.32614/CRAN.package.undidR},</span></span>
 <span><span class="co">#&gt;   }</span></span></code></pre></div>
-<p>Karim, S., Webb, M., Austin, N., and Strumpf, E. 2024.
+<p>Karim, S., Webb, M., Austin, N., and Strumpf, E. 2026.
 Difference-in-Differences with Unpoolable Data. <a href="https://arxiv.org/abs/2403.15910" class="external-link">https://arxiv.org/abs/2403.15910</a></p>
 <p>MacKinnon, J. and Webb, M. 2020. Randomization inference for
 difference-in-differences with few treated clusters. Journal of

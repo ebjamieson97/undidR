@@ -48,7 +48,7 @@ undid_stage_two(
 
   A character which indicates the name of the column in the `silo_df`
   which contains the date data. Ensure the `time_column` references a
-  column of character or `Date` values.
+  column of character, `Date`, or `POSIXct` values, or of numeric years.
 
 - outcome_column:
 
@@ -158,8 +158,8 @@ results <- undid_stage_two(
   outcome_column = "coll",
   silo_date_format = "yyyy"
 )
-#> filled_diff_df_71.csv saved to: /tmp/RtmpHvMbKO/filled_diff_df_71.csv
-#> trends_data_71.csv saved to: /tmp/RtmpHvMbKO/trends_data_71.csv
+#> filled_diff_df_71.csv saved to: /tmp/RtmpbWQtQ2/filled_diff_df_71.csv
+#> trends_data_71.csv saved to: /tmp/RtmpbWQtQ2/trends_data_71.csv
 
 # View results
 head(results$diff_df)
@@ -215,6 +215,6 @@ head(results$trends_data)
 #> 6 blended;region
 
 # Clean up temporary files
-unlink(file.path(tempdir(), c("diff_df_71.csv",
-                             "trends_data_71.csv")))
+unlink(file.path(tempdir(), c("filled_diff_df_71.csv",
+                              "trends_data_71.csv")))
 ```
