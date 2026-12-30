@@ -46,7 +46,8 @@
 #'  `empty_diff_df.csv`.
 #' @param time_column A character which indicates the name of the column in
 #'  the `silo_df` which contains the date data. Ensure the `time_column`
-#'  references a column of character or `Date` values.
+#'  references a column of character, `Date`, or `POSIXct` values, or of
+#'  numeric years.
 #' @param outcome_column A character which indicates the name of the column in
 #'  the `silo_df` which contains the outcome of interest. Ensure the
 #'  `outcome_column` references a column of numeric values.
@@ -98,8 +99,8 @@
 #' head(results$trends_data)
 #'
 #' # Clean up temporary files
-#' unlink(file.path(tempdir(), c("diff_df_71.csv",
-#'                              "trends_data_71.csv")))
+#' unlink(file.path(tempdir(), c("filled_diff_df_71.csv",
+#'                               "trends_data_71.csv")))
 #' @importFrom stats complete.cases na.omit
 #' @export
 undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,

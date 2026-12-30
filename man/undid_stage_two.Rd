@@ -30,7 +30,8 @@ are spelled the same in this data frame as they are in the
 
 \item{time_column}{A character which indicates the name of the column in
 the \code{silo_df} which contains the date data. Ensure the \code{time_column}
-references a column of character or \code{Date} values.}
+references a column of character, \code{Date}, or \code{POSIXct} values, or of
+numeric years.}
 
 \item{outcome_column}{A character which indicates the name of the column in
 the \code{silo_df} which contains the outcome of interest. Ensure the
@@ -132,6 +133,6 @@ head(results$diff_df)
 head(results$trends_data)
 
 # Clean up temporary files
-unlink(file.path(tempdir(), c("diff_df_71.csv",
-                             "trends_data_71.csv")))
+unlink(file.path(tempdir(), c("filled_diff_df_71.csv",
+                              "trends_data_71.csv")))
 }

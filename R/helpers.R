@@ -40,7 +40,7 @@
 
   # Process the "ddmonyyyy" case for as.Date()
   if (date_format == "ddmonyyyy") {
-    date_string <- tolower(date_string)
+    date_string <- sub("^([0-9])([a-z])", "0\\1\\2", tolower(date_string))
     date_string_day <- substr(date_string, 1, 2)
     date_string_month <- .undid_env$month_dict[substr(date_string, 3, 5)]
     date_string_year <- substr(date_string, 6, 9)
@@ -252,79 +252,33 @@
 }
 
 #' @keywords internal
-#' Returns positions of dashes or slashes in a date string
-.get_dash_or_slash_positions <- function(date_string, dash_or_slash) {
-  if (!dash_or_slash %in% c("-", "/")) {
-    stop(paste("`dash_or_slash` must be either '-' or '/'. Got",
-               dash_or_slash, "instead."))
-  }
-  if (!(is.character(date_string))) {
-    stop(paste("`date_string` must be a character. Got a",
-               typeof(date_string), "instead."))
-  }
-  return(as.integer(gregexpr(dash_or_slash, date_string)[[1]]))
-}
-
-#' @keywords internal
-#' Checks for consistent use of slashes and dashes in date strings in `init_df`
-.slash_or_dash_check <- function(slash_or_dash, sample_date, init_df) {
-  expectation <- sum(.get_dash_or_slash_positions(sample_date,
-                                                  slash_or_dash)) *
-    nrow(init_df)
-
-  position_matrix <- sapply(init_df$start_time,
-                            .get_dash_or_slash_positions, slash_or_dash)
-  if (sum(unlist(position_matrix)) != expectation) {
-    stop("Date formats are not consistent across `start_time`.")
-  }
-  position_matrix <- sapply(init_df$end_time,
-                            .get_dash_or_slash_positions, slash_or_dash)
-  if (sum(unlist(position_matrix)) != expectation) {
-    stop("Inconsistent date format found in `end_time`.")
-  }
-  treatments <- init_df[init_df$treatment_time != "control", "treatment_time"]
-  position_matrix <- sapply(treatments, .get_dash_or_slash_positions,
-                            slash_or_dash)
-  expectation <- sum(.get_dash_or_slash_positions(sample_date,
-                                                  slash_or_dash)) *
-    length(treatments)
-
-  if (sum(unlist(position_matrix)) != expectation) {
-    stop("Inconsistent date format found in `treatment_time`.")
-  }
-}
-
-#' @keywords internal
-#' Checks for consistent date formats across the `init.csv`
+#' Checks for consistent date formats across the `init.csv`. Dates in the same
+#' format have the same separators. Days and months can have one or two digits,
+#' such as 1/1/2000.
 .init_checks_date_format <- function(init_df) {
-  # Months such as 2000m1 can be written with one or two digits
-  for (column in c("start_time", "end_time", "treatment_time")) {
-    init_df[[column]] <- sub("^([0-9]{4}m)([0-9])$", "\\10\\2", init_df[[column]])
+  pattern <- function(dates) {
+    dates <- gsub("(?<![0-9])[0-9]{1,2}(?![0-9])", "0", dates, perl = TRUE)
+    gsub("[A-Za-z]", "a", gsub("[0-9]", "0", dates))
   }
-  sample_date <- init_df$start_time[1]
-  ncharacters <- nchar(sample_date)
-  if (any(nchar(init_df$start_time) != ncharacters) ||
-        any(nchar(init_df$end_time) != ncharacters)) {
+  treatment_times <- setdiff(init_df$treatment_time, "control")
+  expected <- pattern(init_df$start_time[1])
+  if (any(pattern(c(init_df$start_time, init_df$end_time)) != expected)) {
     stop("All dates must be inputted in the same format.")
   }
-  non_control_treatments <- init_df[init_df$treatment_time != "control",
-                                    "treatment_time"]
-  if (any(nchar(non_control_treatments) != ncharacters)) {
+  if (any(pattern(treatment_times) != expected)) {
     stop("Inconsistent date format found in `treatment_time`.")
   }
-  dash_positions <- as.integer(gregexpr("-", sample_date)[[1]])
-  slash_positions <- as.integer(gregexpr("/", sample_date)[[1]])
-  if (any(dash_positions != -1) && any(slash_positions != -1)) {
-    stop("Date format should have use only /'s or -'s, not both.")
-  }
-  if (all(dash_positions != -1)) {
-    .slash_or_dash_check("-", sample_date, init_df)
-  }
-  if (all(slash_positions != -1)) {
-    .slash_or_dash_check("/", sample_date, init_df)
-  }
-  if (all(dash_positions == -1) && all(slash_positions == -1)) {
-    .slash_or_dash_check("/", sample_date, init_df)
+}
+
+#' @keywords internal
+#' Checks the columns of the `init.csv`
+.check_init_columns <- function(init_df) {
+  required <- c("silo_name", "start_time", "end_time", "treatment_time")
+  absent <- setdiff(required, colnames(init_df))
+  if (length(absent) > 0) {
+    stop(paste0("The `init.csv` must have the columns `silo_name`, ",
+                "`start_time`, `end_time`, and `treatment_time`. Not found: ",
+                paste(absent, collapse = ", "), "."))
   }
 }
 
@@ -332,13 +286,7 @@
 #' Run `init.csv` logic checks to ensure required structure
 .init_checks <- function(init_df) {
 
-  # Check columns
-  columns <- colnames(init_df)
-  required_columns <- c("silo_name", "start_time", "end_time", "treatment_time")
-  if (!all(required_columns %in% columns)) {
-    stop(paste0("Columns `silo_name`, `start_time`, `end_time`, ",
-                "and `treatment_time` must be present."))
-  }
+  .check_init_columns(init_df)
 
   if (length(unique(init_df$start_time)) > 1) {
     stop("`start_time` must be the same across silos.")
@@ -363,6 +311,13 @@
     if (length(repeated) > 0) {
       stop(paste("The following silos are listed more than once:",
                  paste(repeated, collapse = ", ")))
+    }
+
+    slashes <- grep("[/\\\\]", init_df$silo_name, value = TRUE)
+    if (length(slashes) > 0) {
+      stop(paste0("The following silo names have a slash: ",
+                  paste(slashes, collapse = ", "), ". The names are used as ",
+                  "file names, so they cannot contain / or \\."))
     }
 
     # Check that the start_time and end_time are written in the same date_format
@@ -430,6 +385,11 @@
 .read_diff_df <- function(diff_df_filepath, silo_name = NULL, stage = 3) {
 
   diff_df <- .read_csv(diff_df_filepath)
+  .check_columns(diff_df, if ("common_treatment_time" %in% names(diff_df)) {
+    .undid_env$common_columns
+  } else {
+    .undid_env$staggered_columns
+  }, diff_df_filepath, "diff_df")
   date_format <- .parse_date_format(diff_df$date_format[1])
 
   if (stage == 2) {
@@ -449,35 +409,14 @@
   diff_df$start_time <- parse(diff_df$start_time)
   diff_df$end_time <- parse(diff_df$end_time)
 
-  if (all(.undid_env$staggered_columns %in% names(diff_df))) {
+  if ("common_treatment_time" %in% names(diff_df)) {
+    diff_df$common_treatment_time <- parse(diff_df$common_treatment_time)
+  } else {
     diff_df$gvar <- parse(diff_df$gvar)
     diff_df$diff_times_post <- parse(sub(";.*", "", diff_df$diff_times))
     diff_df$diff_times_pre <- parse(sub(".*;", "", diff_df$diff_times))
     diff_df$t <- parse(sub(".*;", "", diff_df$gt))
-  } else if (all(.undid_env$common_columns %in% names(diff_df))) {
-    diff_df$common_treatment_time <- parse(diff_df$common_treatment_time)
-  } else {
-    stop(paste("diff_df does not match any expected structure.",
-               "Expected to find either:",
-               "- staggered_adoption: 'silo_name', 'gvar', 'treat',",
-               "                      'diff_times', 'gt', 'RI',",
-               "                      'start_time', 'end_time', 'weights',",
-               "                      'diff_estimate',",
-               "                      'diff_var', 'diff_estimate_covariates',",
-               "                      'diff_var_covariates', 'covariates',",
-               "                      'date_format', 'freq', 'n', 'n_t',",
-               "                      'anonymize_size",
-               "",
-               "- common_adoption: 'silo_name', 'treat',",
-               "                   'common_treatment_time', 'start_time',",
-               "                   'end_time', 'weights', 'diff_estimate',",
-               "                   'diff_var', 'diff_estimate_covariates',",
-               "                   'diff_var_covariates', 'covariates',",
-               "                   'date_format', 'freq', 'n', 'n_t',",
-               "                   'anonymize_size'",
-               sep = "\n"))
   }
-
   rownames(diff_df) <- NULL
 
   numeric_cols <- c("RI", "diff_estimate", "diff_var",

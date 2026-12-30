@@ -113,8 +113,8 @@ Rows with missing values in the time, outcome, or covariate columns are dropped 
 ### 2.1 Common Treatment Time (Stage Two)
 
 ```{r}
-# When calling `undid_stage_two()`, ensure that the `time_column` of
-# the `silo_df` contains only character values, i.e. date strings.
+# The `time_column` of the `silo_df` can have date strings (as here), dates, or
+# numeric years.
 silo_data <- silo71
 silo_data$year <- as.character(silo_data$year)
 empty_diff_filepath <- system.file("extdata/common", "empty_diff_df.csv",
@@ -295,6 +295,6 @@ You can also call `print(citation("undidR"), bibtex = TRUE)`.
 print(citation("undidR"), bibtex = TRUE)
 ```
 
-Karim, S., Webb, M., Austin, N., and Strumpf, E. 2024. Difference-in-Differences with Unpoolable Data. [https://arxiv.org/abs/2403.15910](https://arxiv.org/abs/2403.15910)
+Karim, S., Webb, M., Austin, N., and Strumpf, E. 2026. Difference-in-Differences with Unpoolable Data. [https://arxiv.org/abs/2403.15910](https://arxiv.org/abs/2403.15910)
 
 MacKinnon, J. and Webb, M. 2020. Randomization inference for difference-in-differences with few treated clusters. Journal of Econometrics. [https://doi.org/10.1016/j.jeconom.2020.04.024](https://doi.org/10.1016/j.jeconom.2020.04.024)

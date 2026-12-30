@@ -20,7 +20,7 @@
 #' @param event_window Numeric vector of length 2 specifying the event window
 #'   as c(start, end). Default is \code{NULL} (use all available periods).
 #' @param ci Numeric between 0 and 1 specifying confidence level.
-#'   Default is 0.95.
+#'   Default is 0.95. No intervals are drawn with `ci = 0`.
 #' @param lwd Linewidth arg passed to `lines()`, `abline()`, and `segments()`.
 #'  Defaults to `1`.
 #' @param legend Keywords for indicating desired legend location. Defaults to
@@ -54,7 +54,8 @@
 #' plot(result, plot_type = "event", event_window = c(-3, 3))
 #' @importFrom stats qt
 #' @importFrom grDevices adjustcolor n2mfrow
-#' @importFrom graphics plot lines segments abline legend axis par mtext
+#' @importFrom graphics plot plot.new lines segments abline legend axis par
+#'   mtext strwidth
 #' @export
 plot.UnDiDObj <- function(x, event = FALSE,
                           event_window = NULL, ci = 0.95,
@@ -62,9 +63,10 @@ plot.UnDiDObj <- function(x, event = FALSE,
                           plot_type = "conditional", treated_silos = NULL,
                           controls = "average", weights = NULL,
                           groupmin = 3) {
-  if (ci <= 0 || ci >= 1) {
-    stop("`ci` must be between 0 and 1")
+  if (ci < 0 || ci >= 1) {
+    stop("`ci` must be at least 0 and less than 1")
   }
+  if (ci == 0) groupmin <- Inf
   if (isTRUE(event)) plot_type <- "event"
   plot_type <- .check_option(plot_type, "plot_type",
                              c("conditional", "conditional2", "event"))
@@ -105,6 +107,29 @@ plot.UnDiDObj <- function(x, event = FALSE,
 }
 
 #' @keywords internal
+#' The number of columns with which the legend fits next to the axes, and the
+#' limits of the vertical axis that leave room for a legend at the top or the
+#' bottom
+.legend_layout <- function(legend, labels, ylim) {
+  if (is.null(legend)) {
+    return(list(columns = 1, ylim = ylim))
+  }
+  # (strwidth() needs a started plot, which the actual plot then replaces)
+  plot.new()
+  par(new = TRUE)
+  cex <- 0.7 * par("cex")
+  width <- max(strwidth(labels, units = "inches", cex = 0.7)) +
+    5 * cex * par("cin")[1]
+  columns <- max(1, min(4, length(labels), floor(par("pin")[1] / width)))
+  room <- cex * (ceiling(length(labels) / columns) + 1.5) *
+    par("cin")[2] / par("pin")[2]
+  room <- diff(ylim) * min(room, 0.5) / (1 - min(room, 0.5))
+  if (grepl("^top", legend)) ylim[2] <- ylim[2] + room
+  if (grepl("^bottom", legend)) ylim[1] <- ylim[1] - room
+  return(list(columns = columns, ylim = ylim))
+}
+
+#' @keywords internal
 #' Adds the periods as the labels of the horizontal axis
 .period_axis <- function(trends, given) {
   if (identical(given$xaxt, "n")) return(invisible(NULL))
@@ -137,15 +162,11 @@ plot.UnDiDObj <- function(x, event = FALSE,
 
   # A legend at the top or the bottom gets its own room next to the lines
   entries <- shown[is_treated[shown] | !duplicated(is_treated[shown])]
-  columns <- min(4, length(entries))
-  ylim <- range(trends$y)
-  if (!is.null(legend)) {
-    room <- 0.7 * (ceiling(length(entries) / columns) + 1.5) *
-      par("cin")[2] / par("pin")[2]
-    room <- diff(ylim) * min(room, 0.5) / (1 - min(room, 0.5))
-    if (grepl("^top", legend)) ylim[2] <- ylim[2] + room
-    if (grepl("^bottom", legend)) ylim[1] <- ylim[1] - room
-  }
+  labels <- ifelse(is_treated[entries],
+                   paste0(silos[entries], " (", first$treatment_time[entries],
+                          ")"), "Control silos")
+  layout <- .legend_layout(legend, labels, range(trends$y))
+  ylim <- layout$ylim
   .empty_plot(list(xlim = range(trends$period), ylim = ylim,
                    xlab = "Time Period", ylab = ylab, xaxt = "n"), given)
   .period_axis(trends, given)
@@ -161,11 +182,8 @@ plot.UnDiDObj <- function(x, event = FALSE,
   abline(v = starts[!is.na(starts)], lty = 3, col = "red", lwd = lwd / 1.2)
   if (!is.null(legend)) {
     legend(legend, col = colors[entries], lwd = widths[entries],
-           lty = lty[entries], cex = 0.7, ncol = columns, bg = "white",
-           legend = ifelse(is_treated[entries],
-                           paste0(silos[entries], " (",
-                                  first$treatment_time[entries], ")"),
-                           "Control silos"))
+           lty = lty[entries], cex = 0.7, ncol = layout$columns, bg = "white",
+           legend = labels)
   }
 }
 
@@ -246,6 +264,13 @@ plot.UnDiDObj <- function(x, event = FALSE,
                oma = c(0, 1.5, if (is.null(given$main)) 0 else 2, 0))
     on.exit(par(old))
   }
+  labels <- c("Treated silo", if (controls == "average") {
+    "Average of the control silos"
+  } else {
+    "Control silos"
+  })
+  layout <- .legend_layout(legend, labels, ylim)
+  ylim <- layout$ylim
   ylab <- if (is.null(given$ylab)) paste("Change in", ylab) else given$ylab
   given$ylab <- NULL
   main <- given$main
@@ -267,9 +292,9 @@ plot.UnDiDObj <- function(x, event = FALSE,
     lines(periods, panels[[i]]$treated, col = "#0072B2", lwd = lwd)
     abline(v = panels[[i]]$g, lty = 3, col = "red", lwd = lwd / 1.2)
     if (i == 1 && !is.null(legend)) {
-      legend(legend, legend = c("Treated silo", if (controls == "average")
-        "Average of the control silos" else "Control silos"),
-        col = c("#0072B2", "#7F7F7F"), lty = 1:2, lwd = lwd, cex = 0.7)
+      legend(legend, legend = labels, col = c("#0072B2", "#7F7F7F"),
+             lty = 1:2, lwd = lwd, cex = 0.7, ncol = layout$columns,
+             bg = "white")
     }
   }
   if (length(panels) > 1) {

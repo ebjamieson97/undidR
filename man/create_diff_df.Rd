@@ -27,7 +27,8 @@ when computing the differences in mean outcomes between periods at each
 silo. Options are: \code{"yearly"}, \code{"monthly"}, \code{"weekly"}, or \code{"daily"}.}
 
 \item{covariates}{A character vector specifying covariates to be considered
-at each silo. If \code{FALSE} (default) uses covariates from the \code{init.csv}.}
+at each silo. If \code{FALSE} (default) uses the covariates in the column
+\code{covariates} of the \code{init.csv}, separated by semicolons.}
 
 \item{freq_multiplier}{A numeric value or \code{FALSE} (default).
 Specify if the frequency should be multiplied by a positive integer.}

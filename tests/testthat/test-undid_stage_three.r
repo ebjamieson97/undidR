@@ -283,9 +283,9 @@ test_that("plot method validates inputs correctly", {
   )
 
   # Test invalid CI
-  expect_error(plot(result, ci = 1.5), "`ci` must be between 0 and 1")
-  expect_error(plot(result, ci = 0), "`ci` must be between 0 and 1")
-  expect_error(plot(result, ci = -0.5), "`ci` must be between 0 and 1")
+  expect_error(plot(result, ci = 1.5), "`ci` must be at least 0 and less than 1")
+  expect_silent(plot(result, event = TRUE, ci = 0))
+  expect_error(plot(result, ci = -0.5), "`ci` must be at least 0 and less than 1")
 
   # Test invalid event_window
   expect_error(plot(result, event = TRUE, event_window = c(1, 2, 3)),

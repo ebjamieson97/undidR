@@ -248,6 +248,13 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
     }
   }
 
+  .check_same_periods(trends)
+  if (use_trends) {
+    .warn_missing_files(diff_df, trends, "filled_diff_df", "trends_data")
+  } else {
+    .warn_missing_files(trends, diff_df, "trends_data", "filled_diff_df")
+  }
+
   # Policies, and the weights that can be used
   by_policy <- .is_policy_agg(agg)
   policies <- .parse_policies(treated_policies, treated_silos, by_policy)
@@ -318,7 +325,7 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
     nperm = results$nperm,
     notyet = notyet,
     covariates = if (covariates) {
-      paste(strsplit(source$covariates[1], ";")[[1]], collapse = ", ")
+      .used_covariates(source)
     } else {
       "none"
     },
@@ -431,6 +438,65 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
     stop(paste("No period in the trends data CSV files starts at the treatment",
                "time.\nRerun `undid_stage_two()` with this version of undidR."))
   }
+}
+
+#' @keywords internal
+#' Stops if the files of some silos were made with another `empty_diff_df.csv`
+#' than those of the others. Files made with the same one have the same length
+#' of a period, and the same periods between the first and the last one that
+#' they share. Files from earlier versions are not compared.
+.check_same_periods <- function(trends) {
+  if (is.null(trends) || !"implementation" %in% names(trends)) {
+    return(invisible(NULL))
+  }
+  trends <- trends[!is.na(trends$implementation), ]
+  if (nrow(trends) == 0) {
+    return(invisible(NULL))
+  }
+  silos <- unique(trends$silo_name)
+  rows <- lapply(silos, function(silo) trends[trends$silo_name == silo, ])
+  freq <- vapply(rows, function(df) df$freq[1], "")
+  times <- lapply(rows, function(df) sort(unique(df$time)))
+
+  # The most common periods are the usual ones
+  keys <- paste(freq, vapply(times, paste, "", collapse = " "))
+  usual <- which.max(table(keys)[keys])
+  different <- vapply(seq_along(silos), function(i) {
+    first <- max(times[[i]][1], times[[usual]][1])
+    last <- min(max(times[[i]]), max(times[[usual]]))
+    shared <- lapply(times[c(i, usual)], function(t) t[t >= first & t <= last])
+    freq[i] != freq[usual] || !identical(shared[[1]], shared[[2]])
+  }, logical(1))
+  if (any(different)) {
+    stop(paste0("The files of the following silos were made with another ",
+                "`empty_diff_df.csv` than those of the other silos, as they ",
+                "have other periods: ",
+                paste(silos[different], collapse = ", "),
+                ". All silos need to run `undid_stage_two()` with the same ",
+                "`empty_diff_df.csv`."))
+  }
+}
+
+#' @keywords internal
+#' Warns about silos that have only one of the two kinds of files, and not the
+#' one that is used
+.warn_missing_files <- function(df, used, name, used_name) {
+  absent <- setdiff(df$silo_name, used$silo_name)
+  if (length(absent) > 0) {
+    warning(paste0("The following silos have a ", name, " CSV file but no ",
+                   used_name, " CSV file in the folder, so they are left out: ",
+                   paste(absent, collapse = ", ")))
+  }
+}
+
+#' @keywords internal
+#' The covariates, from a silo that ran stage two with covariates
+.used_covariates <- function(source) {
+  listed <- setdiff(source$covariates, c("none", NA))
+  if (length(listed) == 0) {
+    return("none")
+  }
+  return(paste(strsplit(listed[1], ";")[[1]], collapse = ", "))
 }
 
 #' @keywords internal
@@ -629,6 +695,11 @@ coef.UnDiDObj <- function(object, level = c("agg", "sub"), ...) {
   if (length(files) == 0) return(NULL)
 
   trends <- lapply(files, .read_csv)
+  for (i in seq_along(files)) {
+    .check_columns(trends[[i]], c("silo_name", "treatment_time", "time",
+                                  "mean_outcome", "covariates", "date_format",
+                                  "freq", "n"), files[i], "trends data")
+  }
   .check_repeated_silos(trends, files)
   trends <- .bind_rows(trends)
   date_format <- .parse_date_format(trends$date_format[1])

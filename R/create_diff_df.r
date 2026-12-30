@@ -36,7 +36,8 @@
 #'  when computing the differences in mean outcomes between periods at each
 #'  silo. Options are: `"yearly"`, `"monthly"`, `"weekly"`, or `"daily"`.
 #' @param covariates A character vector specifying covariates to be considered
-#'  at each silo. If `FALSE` (default) uses covariates from the `init.csv`.
+#'  at each silo. If `FALSE` (default) uses the covariates in the column
+#'  `covariates` of the `init.csv`, separated by semicolons.
 #' @param freq_multiplier A numeric value or `FALSE` (default).
 #'  Specify if the frequency should be multiplied by a positive integer.
 #' @param weights A character indicating the weighting to use. The options are
@@ -88,6 +89,7 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
 
   # Read in the init.csv, ensure everything is a string
   init_df <- .read_csv(init_filepath)
+  .check_init_columns(init_df)
   init_df$treatment_time <- tolower(init_df$treatment_time)
 
   # Run init logic checks
@@ -140,7 +142,7 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   # Add the covariates if they exist
   if (identical(covariates, FALSE)) {
     if ("covariates" %in% colnames(init_df)) {
-      covariates <- init_df[, "covariates"][1]
+      covariates <- .covariate_list(init_df[, "covariates"][1])
     }
     if (is.na(covariates) || identical(covariates, FALSE)) {
       covariates <- "none"
@@ -206,6 +208,19 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   }
   freq_string <- paste0(freq_multiplier, " ", freq)
   return(freq_string)
+}
+
+#' @keywords internal
+#' The covariates in an `init.csv`, which can be separated by semicolons or by
+#' commas, in the form \"a;b\"
+.covariate_list <- function(text) {
+  separator <- if (grepl(";", text)) ";" else ","
+  covariates <- trimws(strsplit(text, separator)[[1]])
+  covariates <- covariates[!is.na(covariates) & covariates != ""]
+  if (length(covariates) == 0) {
+    return(NA_character_)
+  }
+  return(paste(covariates, collapse = ";"))
 }
 
 #' @keywords internal

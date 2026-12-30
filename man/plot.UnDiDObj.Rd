@@ -29,7 +29,7 @@ Defaults to \code{FALSE}.}
 as c(start, end). Default is \code{NULL} (use all available periods).}
 
 \item{ci}{Numeric between 0 and 1 specifying confidence level.
-Default is 0.95.}
+Default is 0.95. No intervals are drawn with \code{ci = 0}.}
 
 \item{lwd}{Linewidth arg passed to \code{lines()}, \code{abline()}, and \code{segments()}.
 Defaults to \code{1}.}

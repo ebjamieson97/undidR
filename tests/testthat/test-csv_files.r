@@ -136,3 +136,87 @@ test_that("an init.csv can have other columns and an empty covariates column", {
   diff_df <- quietly(create_diff_df(path, "yyyy", "yearly"))
   expect_equal(diff_df$covariates, c("none", "none"))
 })
+
+test_that("dates can have days and months with one digit", {
+  path <- tempfile(fileext = ".csv")
+  writeLines(c("silo_name,start_time,end_time,treatment_time,covariates",
+               "a,1/1/2010,12/31/2017,7/1/2013,\"age, educ\"",
+               "b,1/1/2010,12/31/2017,10/15/2014,", "c,1/1/2010,12/31/2017,control,"),
+             path)
+  diff_df <- quietly(create_diff_df(path, "mm/dd/yyyy", "yearly"))
+  expect_equal(diff_df$gvar[1], "01/01/2014")
+  expect_equal(diff_df$covariates[1], "age;educ")
+  expect_equal(.covariate_list("age; educ ;code"), "age;educ;code")
+  expect_equal(.parse_dates(c("1jan2010", "01jan2010"), "ddmonyyyy"),
+               as.Date(c("2010-01-01", "2010-01-01")))
+  expect_error(quietly(create_init_csv(c("a", "b"), "1/1/2010", "2017",
+                                       c("7/1/2013", "control"))),
+               "same format")
+  expect_error(quietly(create_init_csv(c("a/b", "b"), "2010", "2017",
+                                       c("2013", "control"))),
+               "silo names have a slash: a/b")
+})
+
+test_that("files that do not belong to the analysis are not used silently", {
+  # A silo without one of its two files
+  folder <- run_stages(c("a", "b", "c", "d"))
+  warnings_of <- function(...) {
+    capture_warnings(suppressMessages(undid_stage_three(folder, nperm = 5, ...)))
+  }
+  file.rename(file.path(folder, "filled_diff_df_c.csv"),
+              file.path(folder, "c.csv"))
+  expect_match(warnings_of(), paste("a trends_data CSV file but no",
+                                    "filled_diff_df CSV file in the folder, so",
+                                    "they are left out: c"), all = FALSE)
+  expect_no_match(warnings_of(implementation = "region"), "left out")
+  file.rename(file.path(folder, "c.csv"),
+              file.path(folder, "filled_diff_df_c.csv"))
+  file.rename(file.path(folder, "trends_data_a.csv"),
+              file.path(folder, "a.csv"))
+  expect_match(warnings_of(implementation = "region"),
+               "no trends_data CSV file in the folder, so they are left out: a",
+               all = FALSE)
+
+  # A silo whose files have other periods. An earlier end is not a problem.
+  lines <- gsub("1 year", "2 years", readLines(file.path(folder, "a.csv")))
+  writeLines(lines[c(1, seq(2, 12, 2))], file.path(folder, "trends_data_a.csv"))
+  expect_error(undid_stage_three(folder), paste("made with another",
+                                                "`empty_diff_df.csv`.*other",
+                                                "periods: a\\."))
+  longer <- quietly(undid_stage_three(folder, nperm = 5, omit = "a"))
+  expect_equal(longer$specs$adoption, "common")
+  trends <- .combine_trends_data(folder, FALSE)
+  trends <- trends[trends$silo_name != "a", ]
+  expect_silent(.check_same_periods(trends))
+  expect_silent(.check_same_periods(trends[trends$silo_name != "b" |
+                                             trends$time < "1998-01-01", ]))
+  expect_error(.check_same_periods(trends[trends$silo_name != "b" |
+                                            trends$time != "1998-01-01", ]),
+               "other periods: b")
+})
+
+test_that("files that cannot be read give a clear message", {
+  path <- tempfile(fileext = ".csv")
+  expect_error(.read_csv(path), "could not be found")
+  writeLines("silo_name;start_time", path)
+  expect_error(.read_csv(path), "semicolons between the values")
+  writeBin(c(charToRaw("silo_name,x\nQu"), as.raw(0xe9), charToRaw("bec,1\n")),
+           path)
+  expect_error(.read_csv(path), "not saved as UTF-8")
+  writeLines(c("Silo,Start", "a,2000"), path)
+  expect_error(create_diff_df(path, "yyyy", "yearly"),
+               "Not found: silo_name, start_time, end_time, treatment_time")
+  expect_error(.read_diff_df(path), "is not a diff_df CSV file")
+  folder <- tempfile()
+  dir.create(folder)
+  file.copy(path, file.path(folder, "trends_data_summary.csv"))
+  expect_error(undid_stage_three(folder), "is not a trends data CSV file")
+  expect_error(.as_numbers(data.frame(n = c("1", NA, "n/a")), "n"),
+               "The column n has a value that is not a number: n/a")
+})
+
+test_that("the covariates are those of a silo that used them", {
+  expect_equal(.used_covariates(data.frame(covariates = c("none", "a;b"))),
+               "a, b")
+  expect_equal(.used_covariates(data.frame(covariates = "none")), "none")
+})

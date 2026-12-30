@@ -8,11 +8,22 @@
 #' rows and columns without a name, which spreadsheet programs can add, are left
 #' out.
 .read_csv <- function(path) {
+  if (!file.exists(path)) {
+    stop(paste("The file", path, "could not be found."))
+  }
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   if (length(lines) == 0) {
     stop(paste("The file", path, "is empty."))
   }
+  if (!all(validUTF8(lines))) {
+    stop(paste("The file", path, "is not saved as UTF-8, so its accents cannot",
+               "be read. In Excel, save it as \"CSV UTF-8\"."))
+  }
   lines[1] <- sub("^\ufeff", "", lines[1])
+  if (grepl(";", lines[1]) && !grepl(",", lines[1])) {
+    stop(paste("The file", path, "has semicolons between the values instead",
+               "of commas. Save it as a CSV file with commas."))
+  }
   df <- read.csv(text = lines, encoding = "UTF-8", colClasses = "character",
                  na.strings = character(), strip.white = TRUE,
                  check.names = FALSE)
@@ -50,9 +61,25 @@
 #' Converts columns of text to numbers
 .as_numbers <- function(df, columns) {
   for (column in intersect(columns, names(df))) {
-    df[[column]] <- as.numeric(df[[column]])
+    text <- df[[column]]
+    df[[column]] <- suppressWarnings(as.numeric(text))
+    wrong <- text[is.na(df[[column]]) & !is.na(text)]
+    if (length(wrong) > 0) {
+      stop(paste0("The column ", column, " has a value that is not a number: ",
+                  wrong[1]))
+    }
   }
   return(df)
+}
+
+#' @keywords internal
+#' Stops if a file does not have the columns that it needs
+.check_columns <- function(df, columns, path, kind) {
+  absent <- setdiff(columns, names(df))
+  if (length(absent) > 0) {
+    stop(paste0(path, " is not a ", kind, " CSV file: it has no column ",
+                paste(absent, collapse = ", "), "."))
+  }
 }
 
 #' @keywords internal
