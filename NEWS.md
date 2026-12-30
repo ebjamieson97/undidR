@@ -25,6 +25,11 @@
 * `plot()` has the new option `plot_type = "conditional2"`, which shows the change of each treated silo since the period before treatment next to that of its control silos, and the new arguments `treated_silos`, `controls`, `weights`, and `groupmin`. In the parallel trends plot, the control silos are now grey and share one entry of the legend. With covariates, the plots now show the covariate-adjusted time effects. Event study confidence intervals are only drawn for estimates from at least three treated silos (`groupmin = 3`).
 * `weights` in `undid_stage_three()` now defaults to the choice made in `create_diff_df()`, which is `"both"` unless another one was given.
 * `undid_stage_two()` now treats infinite values as missing and warns about covariates that it leaves out because they are collinear.
+* CSV files:
+  * Fixed: silo names that look like numbers, such as `"01"` or `"1.50"`, names with a comma, such as `"Washington, DC"`, and dates that start with a zero in formats such as `"ddmmyyyy"` were changed when the files were read.
+  * `undid_stage_three()` stops if the folder has two files of the same silo, such as a file that was downloaded twice, and warns about names in `only` and `omit` that are not silos in the data. Both were ignored before.
+  * Empty rows, which spreadsheet programs can add, are ignored.
+* `undid_date_formats()` now also lists `"mm/yyyy"`, `"mm-yyyy"`, and `"mmyyyy"`. The time column in `undid_stage_two()` can also be `POSIXct`.
 
 # undidR 3.0.3
 * `undid_stage_two()` now accepts categorical covariates. Character and factor covariates are automatically converted into dummy variables, omitting a reference category (the lowest level for factors, otherwise the first category after sorting).

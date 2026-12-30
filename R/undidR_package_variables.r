@@ -22,7 +22,7 @@
                           "%Y")
 
   # Other compatiable date formats
-  env$other_formats <- c("ddmonyyyy", "yyyym00")
+  env$other_formats <- c("ddmonyyyy", "yyyym00", "mm/yyyy", "mm-yyyy", "mmyyyy")
 
   # Define a dictionary to convert general date formats into R date formats
   env$date_format_dict_to_r <- c("yyyy/mm/dd" = "%Y/%m/%d",
@@ -67,12 +67,11 @@
                               `10` = "oct", `11` = "nov", `12` = "dec")
 
   # Define a mapping for frequencies
-  env$freq_map <- c("yearly" = "year", "year" = "year",
-                    "annual" = "year",
-                    "annually" = "year", "monthly" = "month",
-                    "month" = "month", "weekly" = "week",
-                    "week" = "week",
-                    "daily" = "day", "day" = "day")
+  env$freq_map <- c("yearly" = "year", "year" = "year", "years" = "year",
+                    "annual" = "year", "annually" = "year",
+                    "monthly" = "month", "month" = "month", "months" = "month",
+                    "weekly" = "week", "week" = "week", "weeks" = "week",
+                    "daily" = "day", "day" = "day", "days" = "day")
 
   # Define expected columns for staggered adoption diff_df
   env$staggered_columns <- c("silo_name", "gvar", "treat", "diff_times",

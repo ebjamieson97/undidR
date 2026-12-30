@@ -209,6 +209,9 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
   }
   treated_silos <- unique(c(diff_df$silo_name[diff_df$treat == 1],
                             trends$silo_name[!is.na(trends$treatment_date)]))
+  silos <- unique(c(diff_df$silo_name, trends$silo_name))
+  only <- .match_silos(only, "only", silos)
+  omit <- .match_silos(omit, "omit", silos)
   if (!is.null(only)) {
     diff_df <- diff_df[diff_df$silo_name %in% only, ]
     trends <- trends[trends$silo_name %in% only, ]
@@ -361,6 +364,22 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
 }
 
 #' @keywords internal
+#' The silos in `only` or `omit`, with a warning about names that are not in the
+#' data
+.match_silos <- function(names, argument, silos) {
+  if (is.null(names)) {
+    return(NULL)
+  }
+  names <- enc2utf8(trimws(names))
+  unknown <- setdiff(names, silos)
+  if (length(unknown) > 0) {
+    warning(paste0("The following names in '", argument, "' are not silos in ",
+                   "the data: ", paste(unknown, collapse = ", ")))
+  }
+  return(names)
+}
+
+#' @keywords internal
 #' The policy of every treated silo, as a vector named by the silos. Without
 #' `treated_policies` all have the same policy.
 .parse_policies <- function(treated_policies, treated_silos, by_policy) {
@@ -369,11 +388,12 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
     return(policies)
   }
   given <- names(treated_policies)
+  if (!is.null(given)) given <- enc2utf8(trimws(given))
   if (is.null(given) || any(given == "") || anyDuplicated(given) > 0) {
     stop(paste("'treated_policies' must have one policy per treated silo,",
                "named by the silos, e.g. c(\"71\" = \"A\", \"58\" = \"B\")."))
   }
-  labels <- trimws(as.character(treated_policies))
+  labels <- enc2utf8(trimws(as.character(treated_policies)))
   unknown <- setdiff(given, treated_silos)
   if (length(unknown) > 0) {
     stop(paste("'treated_policies' names silos that are not treated silos in",
@@ -584,6 +604,7 @@ coef.UnDiDObj <- function(object, level = c("agg", "sub"), ...) {
   is_common <- vapply(diff_dfs, function(diff_df) {
     "common_treatment_time" %in% names(diff_df)
   }, logical(1))
+  .check_repeated_silos(diff_dfs[!is_common], files[!is_common])
 
   return(.bind_rows(diff_dfs[!is_common]))
 }
@@ -607,25 +628,20 @@ coef.UnDiDObj <- function(object, level = c("agg", "sub"), ...) {
                       pattern = "^trends_data_.*\\.csv$", full.names = TRUE)
   if (length(files) == 0) return(NULL)
 
-  trends <- .bind_rows(lapply(files, read.csv))
-  date_format <- trends$date_format[1]
-  trends$silo_name <- as.character(trends$silo_name)
-  trends$treatment_time <- as.character(trends$treatment_time)
-  trends$time_label <- as.character(trends$time)
+  trends <- lapply(files, .read_csv)
+  .check_repeated_silos(trends, files)
+  trends <- .bind_rows(trends)
+  date_format <- .parse_date_format(trends$date_format[1])
+  trends$time_label <- trends$time
   trends$time <- .parse_dates(trends$time, date_format)
   treated <- trends$treatment_time != "control"
   trends$treatment_date <- as.Date(NA)
   trends$treatment_date[treated] <- .parse_dates(trends$treatment_time[treated],
                                                  date_format)
 
-  # Do conversion from Julia missing to R NA if necessary
-  numeric_cols <- intersect(c("n", "mean_outcome", "lambda_covariates",
-                              "mean_outcome_residualized", "diff_var",
-                              "diff_var_covariates"), names(trends))
-  for (col_name in numeric_cols) {
-    trends[[col_name]][trends[[col_name]] %in% c("missing", "NA")] <- NA
-    trends[[col_name]] <- as.numeric(trends[[col_name]])
-  }
+  trends <- .as_numbers(trends, c("n", "mean_outcome", "lambda_covariates",
+                                  "mean_outcome_residualized", "diff_var",
+                                  "diff_var_covariates", "anonymize_size"))
 
   # The silos' time effects, and the variance of their differences. Files from
   # earlier versions only have `mean_outcome_residualized`, which is only used

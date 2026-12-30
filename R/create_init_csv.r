@@ -122,8 +122,7 @@ create_init_csv <- function(silo_names = character(), start_times = character(),
 
   full_path <- file.path(filepath, filename)
   # Save as csv, print filepath, return dataframe
-  write.csv(init, full_path, row.names = FALSE, quote = FALSE,
-            fileEncoding = "UTF-8")
+  .write_csv(init, full_path)
   message(filename, " saved to: ", full_path)
   return(init)
 }

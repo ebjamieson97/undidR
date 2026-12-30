@@ -77,6 +77,16 @@
 }
 
 #' @keywords internal
+#' General date formats can be written in capitals. In the formats of R, such as
+#' "%Y-%m-%d", capitals have a meaning.
+.parse_date_format <- function(date_format) {
+  if (is.character(date_format) && !startsWith(date_format[1], "%")) {
+    date_format <- trimws(tolower(date_format))
+  }
+  return(date_format)
+}
+
+#' @keywords internal
 #' Checks an argument that is one of several options
 .check_option <- function(value, name, options) {
   value <- trimws(tolower(value[1]))
@@ -213,6 +223,7 @@
       col <- droplevels(col)
       categories <- levels(col)
     } else {
+      if (is.character(col)) col <- enc2utf8(col)
       categories <- sort(unique(col), method = "radix")
     }
     df[[cov]] <- NULL
@@ -328,15 +339,6 @@
     stop(paste0("Columns `silo_name`, `start_time`, `end_time`, ",
                 "and `treatment_time` must be present."))
   }
-  if (length(columns) > 4) {
-    if (length(columns) > 5) {
-      stop("More than five columns found.")
-    } else {
-      if (columns[5] != "covariates") {
-        stop("The fifth column should be `covariates`.")
-      }
-    }
-  }
 
   if (length(unique(init_df$start_time)) > 1) {
     stop("`start_time` must be the same across silos.")
@@ -427,10 +429,8 @@
 #' Read in `diff_df` for the second stage and third stages
 .read_diff_df <- function(diff_df_filepath, silo_name = NULL, stage = 3) {
 
-  diff_df <- read.csv(diff_df_filepath, header = TRUE, sep = ",",
-                      stringsAsFactors = FALSE)
-  diff_df$silo_name <- as.character(diff_df$silo_name)
-  date_format <- diff_df$date_format[1]
+  diff_df <- .read_csv(diff_df_filepath)
+  date_format <- .parse_date_format(diff_df$date_format[1])
 
   if (stage == 2) {
     if (!silo_name %in% unique(diff_df$silo_name)) {
@@ -480,13 +480,8 @@
 
   rownames(diff_df) <- NULL
 
-  # Do conversion from Julia missing to R NA if necessary
-  numeric_cols <- c("diff_estimate", "diff_var", "diff_estimate_covariates",
-                    "diff_var_covariates", "n", "n_t", "anonymize_size")
-  for (col_name in numeric_cols) {
-    diff_df[[col_name]][diff_df[[col_name]] %in% c("missing", "NA")] <- NA
-    diff_df[[col_name]] <- as.numeric(diff_df[[col_name]])
-  }
-
-  return(diff_df)
+  numeric_cols <- c("RI", "diff_estimate", "diff_var",
+                    "diff_estimate_covariates", "diff_var_covariates", "n",
+                    "n_t", "anonymize_size")
+  return(.as_numbers(diff_df, numeric_cols))
 }

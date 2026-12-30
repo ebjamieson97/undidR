@@ -82,13 +82,12 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   weights <- .check_option(weights, "weights",
                            c("none", "diff", "att", "both"))
 
-  # Force freq to lowercase
-  freq <- tolower(freq)
+  # Force freq and general date formats to lowercase
+  freq <- trimws(tolower(freq))
+  date_format <- .parse_date_format(date_format)
 
   # Read in the init.csv, ensure everything is a string
-  init_df <- read.csv(init_filepath, header = TRUE, sep = ",",
-                      stringsAsFactors = FALSE)
-  init_df <- data.frame(lapply(init_df, as.character), stringsAsFactors = FALSE)
+  init_df <- .read_csv(init_filepath)
   init_df$treatment_time <- tolower(init_df$treatment_time)
 
   # Run init logic checks
@@ -142,7 +141,8 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   if (identical(covariates, FALSE)) {
     if ("covariates" %in% colnames(init_df)) {
       covariates <- init_df[, "covariates"][1]
-    } else {
+    }
+    if (is.na(covariates) || identical(covariates, FALSE)) {
       covariates <- "none"
     }
   } else {
@@ -177,8 +177,7 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
 
   full_path <- file.path(filepath, filename)
   # Save as csv, print filepath, return dataframe
-  write.csv(diff_df, full_path, row.names = FALSE, quote = FALSE,
-            fileEncoding = "UTF-8")
+  .write_csv(diff_df, full_path)
   message(filename, " saved to: ", full_path)
   rownames(diff_df) <- NULL
   return(diff_df)

@@ -121,7 +121,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   }
 
   # Run filepaths and filename checks
-  silo_name <- as.character(silo_name)
+  silo_name <- enc2utf8(trimws(as.character(silo_name)))
   trends_filename <- paste0("trends_data_", silo_name, ".csv")
   diff_filename <- paste0("filled_diff_df_", silo_name, ".csv")
   filepath <- .filename_filepath_check(c(trends_filename, diff_filename),
@@ -221,8 +221,8 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
     }
   }
 
-  # Allow for time column to be numeric but only if it is 4 digits
-  if (inherits(silo_df$.time, "Date")) {
+  # Dates, with or without a time of day, or numeric years with 4 digits
+  if (inherits(silo_df$.time, c("Date", "POSIXct"))) {
     silo_df$.time <- format(silo_df$.time, "%Y-%m-%d")
     silo_date_format <- "yyyy-mm-dd"
   } else if (is.numeric(silo_df$.time)) {
@@ -247,7 +247,8 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
     stop(paste("Please ensure that the", time_column,
                "column has only character values."))
   }
-  silo_df$.time <- .parse_dates(silo_df$.time, silo_date_format)
+  silo_df$.time <- .parse_dates(silo_df$.time,
+                                .parse_date_format(silo_date_format))
 
   # Check covariate column types, then expand categorical covariates into
   # dummy columns. Covariates may be numeric, logical, character, or factor
@@ -324,8 +325,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
                                    warn = common_adoption ||
                                      "region" %in% implementation)
   full_path_trends <- file.path(filepath, trends_filename)
-  write.csv(trends_data, full_path_trends, row.names = FALSE, quote = FALSE,
-            fileEncoding = "UTF-8")
+  .write_csv(trends_data, full_path_trends)
 
   # Only the trends data are needed under common adoption or for "region"
   if (common_adoption || !"blended" %in% implementation) {
@@ -341,8 +341,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
 
   diff_df <- .fill_diff_df(data, diff_df, covariate_cols, periods$starts, count)
   full_path_diff <- file.path(filepath, diff_filename)
-  write.csv(diff_df, full_path_diff, row.names = FALSE, quote = FALSE,
-            fileEncoding = "UTF-8")
+  .write_csv(diff_df, full_path_diff)
   message(diff_filename, " saved to: ", full_path_diff)
   message(trends_filename, " saved to: ", full_path_trends)
 
