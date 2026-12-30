@@ -78,9 +78,14 @@ well. The two are the same without covariates and under common adoption. If
 both are chosen, \code{\link[=undid_stage_three]{undid_stage_three()}} uses the first one by default.
 
 The periods start at \code{start_time} and have the length given by \code{freq} and
-\code{freq_multiplier}. The last period is the one that contains \code{end_time}. If a
-treatment time falls inside a period, the observations from the treatment time
-on belong to the next period, which is then the first treated period.
+\code{freq_multiplier}. Observations after \code{end_time} are not used. A year such as
+\code{2000} stands for January 1 of that year, so if the silos have dates within
+the last year, \code{end_time} should be written with a day, such as \code{2000-12-31}.
+If a treatment time falls inside a period, the observations from the treatment
+time on belong to the next period, which is then the first treated period.
+
+Silos that are treated at or before \code{start_time} are left out, and silos that
+are treated after \code{end_time} are used as controls, both with a warning.
 }
 \examples{
 file_path <- system.file("extdata/staggered", "init.csv",

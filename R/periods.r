@@ -45,10 +45,9 @@
 }
 
 #' @keywords internal
-#' The start dates of the periods, and the first date after the last of them
-#' (`limit`). The last period is the one that contains `end`. A treatment time
-#' inside that period adds one more period, for the observations from the
-#' treatment time on.
+#' The start dates of the periods from `start` to `end`. A treatment time after
+#' the start of the last period adds one more period, for the observations from
+#' the treatment time on. Observations after `end` are not used.
 .analysis_periods <- function(start, end, freq, treatment_times) {
   freq <- .parse_freq_string(freq)
   treatment_times <- as.Date(treatment_times, origin = "1970-01-01")
@@ -63,7 +62,7 @@
                 "."))
   }
   extra <- any(treatment_times > grid[n])
-  return(list(starts = grid[seq_len(n + extra)], limit = grid[n + 1]))
+  return(list(starts = grid[seq_len(n + extra)], end = end))
 }
 
 #' @keywords internal
@@ -74,8 +73,8 @@
 }
 
 #' @keywords internal
-#' The period that every date belongs to, or `NA` for dates outside of the
-#' periods
+#' The period that every date belongs to, or `NA` for dates before the first
+#' period or after `periods$end`
 .match_dates <- function(dates, periods, treatment_times) {
   starts <- periods$starts
   distinct <- unique(dates)
@@ -87,6 +86,6 @@
       position[i] <- position[i] + 1
     }
   }
-  position[position == 0 | distinct >= periods$limit] <- NA
+  position[position == 0 | distinct > periods$end] <- NA
   return(starts[position[match(dates, distinct)]])
 }

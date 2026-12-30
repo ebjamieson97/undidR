@@ -369,43 +369,39 @@
 }
 
 #' @keywords internal
-#' Ensures that start time < treat time < end time
-.start_treat_end_time_check <- function(init_df, date_format) {
-
-  # First check start time < end time
-  invalid_rows <- init_df[init_df$start_time >= init_df$end_time, ]
-
-  if (nrow(invalid_rows) > 0) {
-    invalid_silos <- paste(invalid_rows$silo_name, collapse = ", ")
-    stop(paste("Start times must be earlier than end times.",
-               "Issues found in:", invalid_silos))
+#' Ensures that the start time is before the end time, and compares both with the
+#' treatment times (in the column `treatment_date`). As in the didint packages,
+#' silos that are treated from the start are left out, and silos that are
+#' treated after the end are controls.
+.check_treatment_dates <- function(init_df, date_format) {
+  start <- init_df$start_time[1]
+  end <- init_df$end_time[1]
+  if (start >= end) {
+    stop("Start times must be earlier than end times.")
   }
-
-  # Next ensure that start time < treat time < end time
-  treated_rows <- init_df[init_df$treatment_time != "control", ]
-  treated_rows$treatment_time <- as.Date(vapply(treated_rows$treatment_time,
-                                                .parse_string_to_date,
-                                                FUN.VALUE = as.Date(NA),
-                                                date_format = date_format),
-                                         origin = "1970-01-01")
-  invalid_rows <- treated_rows[
-    treated_rows$start_time >= treated_rows$treatment_time,
-  ]
-  if (nrow(invalid_rows) > 0) {
-    invalid_silos <- paste(invalid_rows$silo_name, collapse = ", ")
-    stop(paste("Start times must be earlier than treatment times.",
-               "Issues found in:", invalid_silos))
+  as_string <- function(date) .parse_date_to_string(date, date_format)
+  always <- !is.na(init_df$treatment_date) & init_df$treatment_date <= start
+  if (any(always)) {
+    warning(paste0("The following silos are treated at or before the start ",
+                   "time (", as_string(start), "), so they have no period ",
+                   "before treatment and cannot serve as controls. They are ",
+                   "left out: ",
+                   paste(init_df$silo_name[always], collapse = ", ")))
+    init_df <- init_df[!always, ]
   }
-  invalid_rows <- treated_rows[
-    treated_rows$treatment_time > treated_rows$end_time,
-  ]
-  if (nrow(invalid_rows) > 0) {
-    invalid_silos <- paste(invalid_rows$silo_name, collapse = ", ")
-    stop(paste("Treatment times must be earlier than end times.",
-               "Issues found in:", invalid_silos))
+  later <- !is.na(init_df$treatment_date) & init_df$treatment_date > end
+  if (any(later)) {
+    warning(paste0("The following silos are treated after the end time (",
+                   as_string(end), "), so they are used as controls: ",
+                   paste(init_df$silo_name[later], collapse = ", ")))
+    init_df$treatment_date[later] <- NA
+    init_df$treatment_time[later] <- "control"
   }
+  if (all(is.na(init_df$treatment_date))) {
+    stop("No silo is treated between the start time and the end time.")
+  }
+  return(init_df)
 }
-
 
 #' @keywords internal
 #' Ensures filepath and filename are formatted properly

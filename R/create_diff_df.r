@@ -20,9 +20,14 @@
 #' both are chosen, [undid_stage_three()] uses the first one by default.
 #'
 #' The periods start at `start_time` and have the length given by `freq` and
-#' `freq_multiplier`. The last period is the one that contains `end_time`. If a
-#' treatment time falls inside a period, the observations from the treatment time
-#' on belong to the next period, which is then the first treated period.
+#' `freq_multiplier`. Observations after `end_time` are not used. A year such as
+#' `2000` stands for January 1 of that year, so if the silos have dates within
+#' the last year, `end_time` should be written with a day, such as `2000-12-31`.
+#' If a treatment time falls inside a period, the observations from the treatment
+#' time on belong to the next period, which is then the first treated period.
+#'
+#' Silos that are treated at or before `start_time` are left out, and silos that
+#' are treated after `end_time` are used as controls, both with a warning.
 #'
 #' @param init_filepath A character filepath to the `init.csv`.
 #' @param date_format A character specifying the date format used in the
@@ -89,37 +94,24 @@ create_diff_df <- function(init_filepath, date_format, freq, covariates = FALSE,
   # Run init logic checks
   .init_checks(init_df)
 
-  # Convert start_time and end_time columns to date objects
-  init_df$start_time <- as.Date(vapply(init_df$start_time,
-                                       .parse_string_to_date,
-                                       FUN.VALUE = as.Date(
-                                         NA, origin = "1970-01-01"
-                                       ),
-                                       date_format = date_format),
-  origin = "1970-01-01")
-  init_df$end_time <- as.Date(vapply(init_df$end_time, .parse_string_to_date,
-                                     FUN.VALUE = as.Date(
-                                       NA, origin = "1970-01-01"
-                                     ),
-                                     date_format = date_format),
-  origin = "1970-01-01")
-
-  # Ensure that start times < treat times < end times
-  .start_treat_end_time_check(init_df, date_format)
+  # Convert the columns with dates to date objects (`NA` for control silos)
+  if (length(unique(init_df$treatment_time)) < 2) {
+    stop("Only one unique `treatment_time` value found (including controls).")
+  }
+  init_df$start_time <- .parse_dates(init_df$start_time, date_format)
+  init_df$end_time <- .parse_dates(init_df$end_time, date_format)
+  init_df$treatment_date <- as.Date(NA)
+  treated <- init_df$treatment_time != "control"
+  init_df$treatment_date[treated] <- .parse_dates(
+    init_df$treatment_time[treated], date_format
+  )
+  init_df <- .check_treatment_dates(init_df, date_format)
+  treated <- !is.na(init_df$treatment_date)
 
   # Process freq_multiplier and freq
   freq_string <- .parse_freq_freq_multiplier(freq, freq_multiplier)
 
   # The periods, and the period from which every silo is treated
-  if (length(unique(init_df$treatment_time)) < 2) {
-    stop("Only one unique `treatment_time` value found (including controls).")
-  }
-  init_df$treatment_date <- as.Date(NA)
-  treated <- init_df$treatment_time != "control"
-  init_df$treatment_date[treated] <- as.Date(
-    vapply(init_df$treatment_time[treated], .parse_string_to_date,
-           numeric(1), date_format = date_format), origin = "1970-01-01"
-  )
   periods <- .analysis_periods(init_df$start_time[1], init_df$end_time[1],
                                freq_string, init_df$treatment_date[treated])
   init_df$gvar <- .match_treatment_times(init_df$treatment_date,

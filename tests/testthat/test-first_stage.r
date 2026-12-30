@@ -72,6 +72,18 @@ test_that("observations are matched to periods", {
                as_dates("2000-01-01", "2001-01-01", "2002-01-01",
                         "2003-01-01", "2003-01-01", "2004-01-01"))
 
+  # Dates before the start and after the end are not used
+  expect_equal(.match_dates(as_dates("1999-12-31", "2005-01-01"), periods,
+                            treatment), as.Date(c(NA, NA)))
+  periods <- .analysis_periods(as.Date("2000-01-01"), as.Date("2004-01-01"),
+                               "1 year", treatment)
+  expect_equal(.match_dates(as_dates("2004-01-01", "2004-01-02"), periods,
+                            treatment), as_dates("2004-01-01", NA))
+  expect_warning(.warn_after_end(as_dates("2004-01-01", "2004-06-30"), periods),
+                 "1 observation(s) shortly after the end time (2004-01-01)",
+                 fixed = TRUE)
+  expect_silent(.warn_after_end(as_dates("2004-01-01", "2006-06-30"), periods))
+
   # A treatment time inside the last period adds a period
   treatment <- as_dates("2004-03-01")
   periods <- .analysis_periods(as.Date("2000-01-01"), as.Date("2004-12-31"),

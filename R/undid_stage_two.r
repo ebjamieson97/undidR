@@ -281,6 +281,7 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   }
   periods <- .analysis_periods(diff_df$start_time[1], diff_df$end_time[1],
                                diff_df$freq[1], treatment_times)
+  .warn_after_end(silo_df$.time, periods)
   silo_df$.time <- .match_dates(silo_df$.time, periods, treatment_times)
   silo_df <- silo_df[!is.na(silo_df$.time), , drop = FALSE]
   if (nrow(silo_df) == 0) {
@@ -362,6 +363,21 @@ undid_stage_two <- function(empty_diff_filepath, silo_name, silo_df,
   }
   if (!time_column %in% colnames(silo_df)) {
     stop(paste(time_column, "not found in local silo."))
+  }
+}
+
+#' @keywords internal
+#' Warns about observations that are after the end time but still within the
+#' length of the last period, which may be an oversight
+.warn_after_end <- function(dates, periods) {
+  starts <- periods$starts
+  last <- max(starts[starts <= periods$end])
+  n <- sum(dates > periods$end &
+             dates < last + max(as.numeric(diff(starts))))
+  if (n > 0) {
+    warning(paste0(n, " observation(s) shortly after the end time (",
+                   format(periods$end), ") are not used. If they should be, ",
+                   "the end time in the `init.csv` has to be later."))
   }
 }
 

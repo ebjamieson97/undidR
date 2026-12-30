@@ -18,42 +18,40 @@ test_that("init.csv improperly named column throws error",
   }
 )
 
-test_that("start_time < treat_time < end_time is enforced with errors",
-  {
-    # Check that treat_time > end_time throws error
-    init_filepath <- system.file("extdata/errors", "init_badchronology.csv",
-                                 package = "undidR")
-    init_df <- read.csv(init_filepath, header = TRUE, sep = ",",
-                        stringsAsFactors = FALSE)
-    init_df <- data.frame(lapply(init_df, as.character),
-                          stringsAsFactors = FALSE)
-    init_df$treatment_time <- tolower(init_df$treatment_time)
-    expect_null(.init_checks(init_df))
-    init_df$start_time <- as.Date(vapply(
-      init_df$start_time,
-      .parse_string_to_date,
-      FUN.VALUE = as.Date(NA, origin = "1970-01-01"),
-      date_format = "yyyy"
-    ), origin = "1970-01-01")
-    init_df$end_time <- as.Date(vapply(
-      init_df$end_time, .parse_string_to_date,
-      FUN.VALUE = as.Date(NA, origin = "1970-01-01"),
-      date_format = "yyyy"
-    ), origin = "1970-01-01")
-    expect_error(.start_treat_end_time_check(init_df, "yyyy"))
-
-    # Check that start_time > end_time throws error
-    init_filepath <- system.file("extdata/errors", "init_badchronology2.csv",
-                                 package = "undidR")
-    init_df <- read.csv(init_filepath, header = TRUE, sep = ",",
-                        stringsAsFactors = FALSE)
-    init_df <- data.frame(lapply(init_df, as.character),
-                          stringsAsFactors = FALSE)
-    init_df$treatment_time <- tolower(init_df$treatment_time)
-    expect_null(.init_checks(init_df))
-    expect_error(.start_treat_end_time_check(init_df, "yyyy"))
+test_that("treatment times outside of the start and end times", {
+  path <- function(file) {
+    system.file("extdata/errors", file, package = "undidR")
   }
-)
+  expect_error(create_diff_df(path("init_badchronology2.csv"), "yyyy",
+                              "yearly"),
+               "Start times must be earlier than end times")
+
+  # Treated after the end time: a control silo
+  expect_warning(
+    suppressMessages(
+      diff_df <- create_diff_df(path("init_badchronology.csv"), "yyyy",
+                                "yearly")
+    ), "after the end time (2000), so they are used as controls: 71",
+    fixed = TRUE
+  )
+  expect_equal(diff_df$treat[diff_df$silo_name == "71"], 0)
+  expect_equal(unique(diff_df$common_treatment_time), "1991")
+
+  # Treated from the start: left out
+  init <- read.csv(path("init_badchronology.csv"))
+  init$treatment_time[3] <- "1989"
+  file <- tempfile(fileext = ".csv")
+  write.csv(init, file, row.names = FALSE, quote = FALSE)
+  expect_warning(
+    suppressMessages(diff_df <- create_diff_df(file, "yyyy", "yearly")),
+    "They are left out: 71"
+  )
+  expect_setequal(diff_df$silo_name, c(73, 46, 58))
+  init$treatment_time[4] <- "2001"
+  write.csv(init, file, row.names = FALSE, quote = FALSE)
+  expect_error(suppressWarnings(create_diff_df(file, "yyyy", "yearly")),
+               "No silo is treated between")
+})
 
 test_that(".read_diff_df() throws error if named silo not found",
   {
