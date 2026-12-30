@@ -16,3 +16,8 @@ test_that("p-values and checks of arguments", {
   expect_error(.validate_logical_args("yes", "notyet"), "notyet must be")
   expect_error(.validate_logical_args(NA, "notyet"), "notyet must be")
 })
+
+test_that(".t_pvalue() is NA without degrees of freedom, and gives no warning", {
+  expect_no_warning(p <- .t_pvalue(c(1, 2), c(0, 5)))
+  expect_equal(p, c(NA, 2 * pt(-2, 5)))
+})

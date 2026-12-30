@@ -1,6 +1,8 @@
 #' @keywords internal
 #' Two-sided p-value of a t statistic
 .t_pvalue <- function(statistic, df) {
+  # Without degrees of freedom there is no p-value
+  df[!is.na(df) & df <= 0] <- NA_real_
   2 * pt(-abs(statistic), df)
 }
 
