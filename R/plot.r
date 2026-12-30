@@ -53,7 +53,7 @@
 #' plot(result, plot_type = "conditional2", treated_silos = c("71", "58"))
 #' plot(result, plot_type = "event", event_window = c(-3, 3))
 #' @importFrom stats qt
-#' @importFrom grDevices colorRampPalette adjustcolor n2mfrow
+#' @importFrom grDevices adjustcolor n2mfrow
 #' @importFrom graphics plot lines segments abline legend axis par mtext
 #' @export
 plot.UnDiDObj <- function(x, event = FALSE,
@@ -117,26 +117,42 @@ plot.UnDiDObj <- function(x, event = FALSE,
 #' Parallel trends plot: one line per silo
 .plot_conditional <- function(x, trends, treated_silos, ylab, lwd, legend,
                               given, ...) {
-  # Every silo keeps its colour when only some of the treated silos are shown
-  silos <- unique(trends$silo_name)
-  colors <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2",
-              "#D55E00", "#CC79A7", "#999999")
-  if (length(silos) > length(colors)) {
-    colors <- colorRampPalette(colors)(length(silos))
-  }
-  is_treated <- silos %in% trends$silo_name[!is.na(trends$treatment_date)]
+  # The control silos are grey and share one entry of the legend. Every treated
+  # silo keeps its colour when only some of them are shown.
+  first <- trends[!duplicated(trends$silo_name), ]
+  first <- first[order(!is.na(first$treatment_date), first$treatment_date), ]
+  silos <- first$silo_name
+  is_treated <- !is.na(first$treatment_date)
+  palette <- c("#2A78D6", "#EB6834", "#1BAF7A", "#EDA100", "#E87BA4", "#008300",
+               "#6250D6", "#E34948", "#8C5A2B", "#12A5C9", "#9A9C00", "#A23B8F",
+               "#0D366B", "#7AC74F", "#7B1F1F", "#00695C")
+  number <- cumsum(is_treated) - 1
+  colors <- ifelse(is_treated, palette[number %% length(palette) + 1],
+                   "#B9B8B0")
+  lty <- ifelse(is_treated, number %/% length(palette) %% 3 + 1, 1)
+  widths <- ifelse(is_treated, 1.8, 1) * lwd
   shown <- which(!is_treated | is.null(treated_silos) |
                    silos %in% treated_silos)
   trends <- trends[trends$silo_name %in% silos[shown], ]
-  lty <- ifelse(is_treated, 1, 2)
 
-  .empty_plot(list(xlim = range(trends$period), ylim = range(trends$y),
+  # A legend at the top or the bottom gets its own room next to the lines
+  entries <- shown[is_treated[shown] | !duplicated(is_treated[shown])]
+  columns <- min(4, length(entries))
+  ylim <- range(trends$y)
+  if (!is.null(legend)) {
+    room <- 0.7 * (ceiling(length(entries) / columns) + 1.5) *
+      par("cin")[2] / par("pin")[2]
+    room <- diff(ylim) * min(room, 0.5) / (1 - min(room, 0.5))
+    if (grepl("^top", legend)) ylim[2] <- ylim[2] + room
+    if (grepl("^bottom", legend)) ylim[1] <- ylim[1] - room
+  }
+  .empty_plot(list(xlim = range(trends$period), ylim = ylim,
                    xlab = "Time Period", ylab = ylab, xaxt = "n"), given)
   .period_axis(trends, given)
   for (i in shown) {
     silo_data <- trends[trends$silo_name == silos[i], ]
     silo_data <- silo_data[order(silo_data$period), ]
-    lines(silo_data$period, silo_data$y, col = colors[i], lwd = lwd,
+    lines(silo_data$period, silo_data$y, col = colors[i], lwd = widths[i],
           lty = lty[i])
   }
 
@@ -144,8 +160,12 @@ plot.UnDiDObj <- function(x, event = FALSE,
   starts <- unique(trends$period - trends$time_since_treatment)
   abline(v = starts[!is.na(starts)], lty = 3, col = "red", lwd = lwd / 1.2)
   if (!is.null(legend)) {
-    legend(legend, legend = silos[shown], col = colors[shown], lwd = lwd,
-           lty = lty[shown], cex = 0.7)
+    legend(legend, col = colors[entries], lwd = widths[entries],
+           lty = lty[entries], cex = 0.7, ncol = columns, bg = "white",
+           legend = ifelse(is_treated[entries],
+                           paste0(silos[entries], " (",
+                                  first$treatment_time[entries], ")"),
+                           "Control silos"))
   }
 }
 
