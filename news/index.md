@@ -1,6 +1,123 @@
 # Changelog
 
+## undidR 4.0.0
+
+- **Every silo needs to rerun
+  [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+  with this version.** The files of earlier versions do not have
+  everything that
+  [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+  needs. The `init.csv` from earlier versions still works. The
+  `empty_diff_df.csv` does too, unless the treatment times do not match
+  the periods (see below).
+- **Staggered adoption: ATTs are now averages of ATT(r,t)’s**, as in the
+  latest version of [Karim, Webb, Austin, and
+  Strumpf](https://arxiv.org/abs/2403.15910) and in the **didintR**
+  package. ATT(r,t) is the effect on treated silo r in period t.
+  Previously, the ATT of a treatment time or of a silo came from one
+  regression that pooled the differences of all periods. If the control
+  silos or the numbers of observations changed over time, common changes
+  between periods could end up in the ATT: with `notyet = TRUE`, the ATT
+  could be different from zero even if treatment had no effect. Results
+  by treatment time and by silo change, and so do many standard errors.
+- The options of `agg` now have the names used in **didintR**:
+  `"cohort"` (the default) for each treatment time, `"region"` for each
+  silo, `"simple"` for each treatment time and period, `"rgt"` for each
+  silo and period, and `"time"` for each time since treatment.
+  - New: `"calendar"` for each period, and `"policy"`,
+    `"policy_cohort"`, `"policy_gt"`, `"policy_time"`, and
+    `"policy_calendar"` for silos with different policies. They come
+    with the new arguments `treated_policies`, `combine_policies`, and
+    `policy_weighting`.
+  - The ATT(r,t)’s are in `$att_rt` of the returned object.
+- New argument `implementation` in
+  [`create_diff_df()`](https://ebjamieson97.github.io/undidR/reference/create_diff_df.md)
+  and
+  [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md),
+  which sets how covariates enter under staggered adoption.
+  - `"blended"` (the default) is what earlier versions did: every silo
+    estimates the effects of the covariates separately for each pair of
+    periods.
+  - `"region"` is new: every silo estimates one effect per covariate
+    from all of its periods. The results are the same as those of
+    `ccc = "region"` in **didintR**. If only `"region"` is chosen,
+    [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+    only writes `trends_data_$silo_name.csv`, which is all that is
+    needed.
+  - Both can be computed with `implementation = "both"`. Without
+    covariates they are the same.
+- **Common adoption: the ATT is now computed as in Section 5.1** of the
+  latest version of [Karim, Webb, Austin, and
+  Strumpf](https://arxiv.org/abs/2403.15910).
+  [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+  regresses the time effects of every silo on silo fixed effects, time
+  fixed effects, and the treatment indicator, weighting by the number of
+  observations of each silo and period (unless `weights = "none"`).
+  Previously, it compared one pre/post difference per silo. All common
+  adoption results change.
+  - [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+    now only writes `trends_data_$silo_name.csv`, and
+    [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+    only needs these files. There is no `filled_diff_df_$silo_name.csv`
+    anymore, and `$diff_df` and `$diff` are `NULL`.
+  - There are no subaggregate ATTs.
+- The jackknife and the randomization inference now follow the paper.
+  - Jackknife standard errors are centered at the mean of the
+    leave-one-silo-out estimates instead of at the ATT. They need at
+    least two treated and two control silos (also for each subaggregate
+    ATT), and are `NA` otherwise.
+  - Randomization inference p-values now count the actual assignment and
+    ties, so they can no longer be zero. They are kernel-smoothed
+    ([Racine and MacKinnon,
+    2007](https://doi.org/10.1016/j.csda.2006.11.013)) if fewer than 99
+    permutations are used. This cutoff can be changed with the new
+    argument `ri_kernel_cutoff`.
+  - If there are at most `nperm` other assignments of the treatment
+    times, all of them are used.
+  - Both are now much faster. `verbose` now defaults to `500`, and the
+    argument `max_attempts` is removed, as it is no longer needed.
+- Dates are now matched to periods as in **didintR**.
+  - If a treatment time falls inside a period, observations from the
+    treatment time on now belong to the next period, which is the first
+    treated period. For example, with yearly periods from January 1 and
+    a treatment on July 1, 2005, the first treated period is 2006 and
+    includes the second half of 2005. No period mixes observations from
+    before and after treatment anymore.
+  - Observations after `end_time` are not used anymore. Previously,
+    those within the last period were. With daily dates and yearly
+    periods, write the end time as `2000-12-31` rather than `2000`,
+    which stands for January 1, 2000.
+  - Silos that are treated at or before `start_time` are left out, and
+    silos that are treated after `end_time` are used as controls, both
+    with a warning. These were errors.
+- The trends data have the new columns `lambda_covariates` (the
+  covariate-adjusted time effects, which replace
+  `mean_outcome_residualized`), `diff_var`, `diff_var_covariates`,
+  `weights`, `anonymize_size`, and `implementation`.
+- Fixed: under staggered adoption, if the data had several dates within
+  a period, the trends data only used the observations dated on the
+  first day of each period.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) has the new
+  option `plot_type = "conditional2"`, which shows the change of each
+  treated silo since the period before treatment next to that of its
+  control silos, and the new arguments `treated_silos`, `controls`,
+  `weights`, and `groupmin`. In the parallel trends plot, the control
+  silos are now grey and share one entry of the legend. With covariates,
+  the plots now show the covariate-adjusted time effects. Event study
+  confidence intervals are only drawn for estimates from at least three
+  treated silos (`groupmin = 3`).
+- `weights` in
+  [`undid_stage_three()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_three.md)
+  now defaults to the choice made in
+  [`create_diff_df()`](https://ebjamieson97.github.io/undidR/reference/create_diff_df.md),
+  which is `"both"` unless another one was given.
+- [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
+  now treats infinite values as missing and warns about covariates that
+  it leaves out because they are collinear.
+
 ## undidR 3.0.3
+
+CRAN release: 2026-11-22
 
 - [`undid_stage_two()`](https://ebjamieson97.github.io/undidR/reference/undid_stage_two.md)
   now accepts categorical covariates. Character and factor covariates

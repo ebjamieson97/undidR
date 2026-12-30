@@ -11,7 +11,7 @@ The empty_diff_df.csv is then to be sent out to each silo to be filled out."></h
 
     <a class="navbar-brand me-2" href="../index.html">undidR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,7 +54,8 @@ The <code>empty_diff_df.csv</code> is then to be sent out to each silo to be fil
 <span>  freq_multiplier <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  weights <span class="op">=</span> <span class="st">"both"</span>,</span>
 <span>  filename <span class="op">=</span> <span class="st">"empty_diff_df.csv"</span>,</span>
-<span>  filepath <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  filepath <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  implementation <span class="op">=</span> <span class="st">"blended"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -84,7 +85,7 @@ at each silo. If <code>FALSE</code> (default) uses covariates from the <code>ini
 
 <dt id="arg-freq-multiplier">freq_multiplier<a class="anchor" aria-label="anchor" href="#arg-freq-multiplier"></a></dt>
 <dd><p>A numeric value or <code>FALSE</code> (default).
-Specify if the frequency should be multiplied by a non-zero integer.</p></dd>
+Specify if the frequency should be multiplied by a positive integer.</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
@@ -106,6 +107,12 @@ weights at all. Defaults to <code>"both"</code>.</p></dd>
 <dt id="arg-filepath">filepath<a class="anchor" aria-label="anchor" href="#arg-filepath"></a></dt>
 <dd><p>Filepath to save the CSV file. Defaults to <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code>.</p></dd>
 
+
+<dt id="arg-implementation">implementation<a class="anchor" aria-label="anchor" href="#arg-implementation"></a></dt>
+<dd><p>A character (vector) specifying how the silos adjust
+for the covariates: <code>"blended"</code> (default), <code>"region"</code>, or both
+(<code>c("blended", "region")</code> or <code>"both"</code>). See Details.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -120,6 +127,23 @@ to each silo.</p>
 in the same date format. Call <code><a href="undid_date_formats.html">undid_date_formats()</a></code> to see a list of valid
 date formats. Covariates specified when calling <code>create_diff_df()</code> will
 override any covariates specified in the <code>init.csv</code>.</p>
+<p>With <code>implementation = "blended"</code>, every silo estimates each difference from
+the two periods that it compares, so the effects of the covariates are
+estimated again for every pair of periods. With <code>implementation = "region"</code>,
+every silo estimates one effect per covariate from all of its periods. The
+results are then the same as those of the <span class="pkg">didintR</span> package with
+<code>ccc = "region"</code>. For <code>"region"</code>, <code><a href="undid_stage_two.html">undid_stage_two()</a></code> only creates the trends
+data CSV file, and no filled diff df CSV file, unless <code>"blended"</code> is chosen as
+well. The two are the same without covariates and under common adoption. If
+both are chosen, <code><a href="undid_stage_three.html">undid_stage_three()</a></code> uses the first one by default.</p>
+<p>The periods start at <code>start_time</code> and have the length given by <code>freq</code> and
+<code>freq_multiplier</code>. Observations after <code>end_time</code> are not used. A year such as
+<code>2000</code> stands for January 1 of that year, so if the silos have dates within
+the last year, <code>end_time</code> should be written with a day, such as <code>2000-12-31</code>.
+If a treatment time falls inside a period, the observations from the treatment
+time on belong to the next period, which is then the first treated period.</p>
+<p>Silos that are treated at or before <code>start_time</code> are left out, and silos that
+are treated after <code>end_time</code> are used as controls, both with a warning.</p>
     </div>
 
     <div class="section level2">
@@ -131,7 +155,7 @@ override any covariates specified in the <code>init.csv</code>.</p>
 <span class="r-in"><span>  date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span></span>
 <span class="r-in"><span>  freq <span class="op">=</span> <span class="st">"yearly"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> empty_diff_df.csv saved to: /tmp/Rtmp7vb50e/empty_diff_df.csv</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> empty_diff_df.csv saved to: /tmp/RtmpHvMbKO/empty_diff_df.csv</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     silo_name gvar treat diff_times        gt RI start_time end_time weights</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1          73 1991     0  1991;1990 1991;1991  0       1989     2000    both</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2          73 1991     0  1992;1990 1991;1992  0       1989     2000    both</span>
@@ -1215,6 +1239,367 @@ override any covariates specified in the <code>init.csv</code>.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 358       none        yyyy 1 year NA  NA             NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 359       none        yyyy 1 year NA  NA             NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 360       none        yyyy 1 year NA  NA             NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>              treatment_times implementation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9   1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 37  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 38  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 39  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 40  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 41  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 42  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 43  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 44  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 45  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 46  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 47  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 48  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 49  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 50  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 51  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 52  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 55  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 56  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 57  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 58  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 59  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 60  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 61  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 62  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 63  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 64  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 65  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 66  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 67  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 68  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 69  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 70  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 71  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 72  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 73  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 74  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 75  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 76  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 77  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 78  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 79  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 80  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 81  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 82  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 83  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 84  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 85  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 86  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 87  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 88  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 89  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 90  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 91  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 92  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 93  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 94  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 95  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 96  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 97  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 98  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 99  1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 100 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 101 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 102 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 103 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 104 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 105 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 106 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 107 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 108 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 109 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 110 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 111 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 112 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 113 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 114 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 115 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 116 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 117 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 118 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 119 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 120 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 121 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 122 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 123 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 124 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 125 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 126 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 127 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 128 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 129 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 130 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 131 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 132 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 133 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 134 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 135 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 136 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 137 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 138 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 139 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 140 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 141 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 142 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 143 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 144 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 145 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 146 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 147 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 148 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 149 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 150 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 151 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 152 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 153 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 154 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 155 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 156 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 157 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 158 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 159 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 160 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 161 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 162 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 163 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 164 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 165 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 166 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 167 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 168 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 169 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 170 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 171 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 172 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 173 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 174 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 175 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 176 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 177 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 178 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 179 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 180 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 181 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 182 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 183 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 184 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 185 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 186 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 187 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 188 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 189 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 190 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 191 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 192 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 193 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 194 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 195 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 196 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 197 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 198 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 199 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 200 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 201 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 202 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 203 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 204 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 205 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 206 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 207 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 208 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 209 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 210 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 211 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 212 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 213 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 214 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 215 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 216 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 217 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 218 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 219 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 220 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 221 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 222 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 223 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 224 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 225 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 226 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 227 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 228 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 229 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 230 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 231 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 232 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 233 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 234 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 235 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 236 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 237 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 238 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 239 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 240 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 241 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 242 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 243 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 244 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 245 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 246 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 247 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 248 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 249 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 250 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 251 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 252 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 253 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 254 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 255 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 256 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 257 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 258 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 259 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 260 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 261 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 262 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 263 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 264 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 265 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 266 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 267 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 268 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 269 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 270 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 271 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 272 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 273 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 274 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 275 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 276 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 277 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 278 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 279 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 280 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 281 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 282 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 283 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 284 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 285 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 286 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 287 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 288 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 289 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 290 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 291 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 292 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 293 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 294 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 295 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 296 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 297 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 298 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 299 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 300 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 301 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 302 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 303 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 304 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 305 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 306 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 307 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 308 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 309 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 310 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 311 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 312 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 313 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 314 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 315 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 316 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 317 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 318 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 319 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 320 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 321 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 322 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 323 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 324 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 325 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 326 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 327 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 328 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 329 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 330 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 331 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 332 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 333 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 334 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 335 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 336 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 337 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 338 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 339 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 340 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 341 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 342 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 343 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 344 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 345 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 346 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 347 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 348 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 349 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 350 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 351 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 352 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 353 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 354 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 355 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 356 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 357 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 358 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 359 1991;1993;1996;1997;1998        blended</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 360 1991;1993;1996;1997;1998        blended</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"empty_diff_df.csv"</span><span class="op">)</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">undidR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,50 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="3.0.3" id="undidr-303">undidR 3.0.3<a class="anchor" aria-label="anchor" href="#undidr-303"></a></h2>
+<h2 class="pkg-version" data-toc-text="4.0.0" id="undidr-400">undidR 4.0.0<a class="anchor" aria-label="anchor" href="#undidr-400"></a></h2>
+<ul><li>
+<strong>Every silo needs to rerun <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> with this version.</strong> The files of earlier versions do not have everything that <code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> needs. The <code>init.csv</code> from earlier versions still works. The <code>empty_diff_df.csv</code> does too, unless the treatment times do not match the periods (see below).</li>
+<li>
+<strong>Staggered adoption: ATTs are now averages of ATT(r,t)’s</strong>, as in the latest version of <a href="https://arxiv.org/abs/2403.15910" class="external-link">Karim, Webb, Austin, and Strumpf</a> and in the <strong>didintR</strong> package. ATT(r,t) is the effect on treated silo r in period t. Previously, the ATT of a treatment time or of a silo came from one regression that pooled the differences of all periods. If the control silos or the numbers of observations changed over time, common changes between periods could end up in the ATT: with <code>notyet = TRUE</code>, the ATT could be different from zero even if treatment had no effect. Results by treatment time and by silo change, and so do many standard errors.</li>
+<li>The options of <code>agg</code> now have the names used in <strong>didintR</strong>: <code>"cohort"</code> (the default) for each treatment time, <code>"region"</code> for each silo, <code>"simple"</code> for each treatment time and period, <code>"rgt"</code> for each silo and period, and <code>"time"</code> for each time since treatment.
+<ul><li>New: <code>"calendar"</code> for each period, and <code>"policy"</code>, <code>"policy_cohort"</code>, <code>"policy_gt"</code>, <code>"policy_time"</code>, and <code>"policy_calendar"</code> for silos with different policies. They come with the new arguments <code>treated_policies</code>, <code>combine_policies</code>, and <code>policy_weighting</code>.</li>
+<li>The ATT(r,t)’s are in <code>$att_rt</code> of the returned object.</li>
+</ul></li>
+<li>New argument <code>implementation</code> in <code><a href="../reference/create_diff_df.html">create_diff_df()</a></code> and <code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code>, which sets how covariates enter under staggered adoption.
+<ul><li>
+<code>"blended"</code> (the default) is what earlier versions did: every silo estimates the effects of the covariates separately for each pair of periods.</li>
+<li>
+<code>"region"</code> is new: every silo estimates one effect per covariate from all of its periods. The results are the same as those of <code>ccc = "region"</code> in <strong>didintR</strong>. If only <code>"region"</code> is chosen, <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> only writes <code>trends_data_$silo_name.csv</code>, which is all that is needed.</li>
+<li>Both can be computed with <code>implementation = "both"</code>. Without covariates they are the same.</li>
+</ul></li>
+<li>
+<strong>Common adoption: the ATT is now computed as in Section 5.1</strong> of the latest version of <a href="https://arxiv.org/abs/2403.15910" class="external-link">Karim, Webb, Austin, and Strumpf</a>. <code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> regresses the time effects of every silo on silo fixed effects, time fixed effects, and the treatment indicator, weighting by the number of observations of each silo and period (unless <code>weights = "none"</code>). Previously, it compared one pre/post difference per silo. All common adoption results change.
+<ul><li>
+<code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> now only writes <code>trends_data_$silo_name.csv</code>, and <code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> only needs these files. There is no <code>filled_diff_df_$silo_name.csv</code> anymore, and <code>$diff_df</code> and <code>$diff</code> are <code>NULL</code>.</li>
+<li>There are no subaggregate ATTs.</li>
+</ul></li>
+<li>The jackknife and the randomization inference now follow the paper.
+<ul><li>Jackknife standard errors are centered at the mean of the leave-one-silo-out estimates instead of at the ATT. They need at least two treated and two control silos (also for each subaggregate ATT), and are <code>NA</code> otherwise.</li>
+<li>Randomization inference p-values now count the actual assignment and ties, so they can no longer be zero. They are kernel-smoothed (<a href="https://doi.org/10.1016/j.csda.2006.11.013" class="external-link">Racine and MacKinnon, 2007</a>) if fewer than 99 permutations are used. This cutoff can be changed with the new argument <code>ri_kernel_cutoff</code>.</li>
+<li>If there are at most <code>nperm</code> other assignments of the treatment times, all of them are used.</li>
+<li>Both are now much faster. <code>verbose</code> now defaults to <code>500</code>, and the argument <code>max_attempts</code> is removed, as it is no longer needed.</li>
+</ul></li>
+<li>Dates are now matched to periods as in <strong>didintR</strong>.
+<ul><li>If a treatment time falls inside a period, observations from the treatment time on now belong to the next period, which is the first treated period. For example, with yearly periods from January 1 and a treatment on July 1, 2005, the first treated period is 2006 and includes the second half of 2005. No period mixes observations from before and after treatment anymore.</li>
+<li>Observations after <code>end_time</code> are not used anymore. Previously, those within the last period were. With daily dates and yearly periods, write the end time as <code>2000-12-31</code> rather than <code>2000</code>, which stands for January 1, 2000.</li>
+<li>Silos that are treated at or before <code>start_time</code> are left out, and silos that are treated after <code>end_time</code> are used as controls, both with a warning. These were errors.</li>
+</ul></li>
+<li>The trends data have the new columns <code>lambda_covariates</code> (the covariate-adjusted time effects, which replace <code>mean_outcome_residualized</code>), <code>diff_var</code>, <code>diff_var_covariates</code>, <code>weights</code>, <code>anonymize_size</code>, and <code>implementation</code>.</li>
+<li>Fixed: under staggered adoption, if the data had several dates within a period, the trends data only used the observations dated on the first day of each period.</li>
+<li>
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> has the new option <code>plot_type = "conditional2"</code>, which shows the change of each treated silo since the period before treatment next to that of its control silos, and the new arguments <code>treated_silos</code>, <code>controls</code>, <code>weights</code>, and <code>groupmin</code>. In the parallel trends plot, the control silos are now grey and share one entry of the legend. With covariates, the plots now show the covariate-adjusted time effects. Event study confidence intervals are only drawn for estimates from at least three treated silos (<code>groupmin = 3</code>).</li>
+<li>
+<code>weights</code> in <code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> now defaults to the choice made in <code><a href="../reference/create_diff_df.html">create_diff_df()</a></code>, which is <code>"both"</code> unless another one was given.</li>
+<li>
+<code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> now treats infinite values as missing and warns about covariates that it leaves out because they are collinear.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="3.0.3" id="undidr-303">undidR 3.0.3<a class="anchor" aria-label="anchor" href="#undidr-303"></a></h2><p class="text-muted">CRAN release: 2026-11-22</p>
 <ul><li>
 <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> now accepts categorical covariates. Character and factor covariates are automatically converted into dummy variables, omitting a reference category (the lowest level for factors, otherwise the first category after sorting).</li>
 <li>Added the optional <code>factor</code> argument to <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> for declaring covariates that should be treated as categorical even when they are not character or factor columns (e.g. numerically coded categories). Accepts a character vector (<code>factor = c("educ", "race")</code>) or formula(s) (<code>factor = ~educ + race</code>, <code>factor = ~educ ~race</code>, or <code>factor = c(~educ, ~race)</code>).</li>

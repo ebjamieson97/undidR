@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">undidR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,9 +108,18 @@ subaggregate ATTs from the differences. The counts of these observations
 are recorded during stage two and kept in the <code>n</code> column of
 the <code>diff_df</code> CSV files. Likewise, the number of observations
 after treatment time are stored in the <code>n_t</code> column. The
-“<code>att</code>” weighting option uses the number of post-treatment
+<code>"att"</code> weighting option uses the number of post-treatment
 observations from treated silos associated with each subaggregate ATT as
 weights when computing the aggregate ATT from the subaggregate ATTs.</p>
+<p>The <code>implementation</code> argument of
+<code><a href="../reference/create_diff_df.html">create_diff_df()</a></code> sets how the silos adjust for covariates
+under staggered adoption. With <code>"blended"</code> (the default),
+each silo estimates the effects of the covariates separately for every
+pair of periods. With <code>"region"</code>, each silo estimates one
+effect per covariate from all of its periods, as the
+<strong>didintR</strong> package does with <code>ccc = "region"</code>.
+With <code>"both"</code>, the silos compute both, and the choice is made
+in stage three. Without covariates, the two are the same.</p>
 <div class="section level3">
 <h3 id="common-treatment-time-stage-one">1.1 Common Treatment Time (Stage One)<a class="anchor" aria-label="anchor" href="#common-treatment-time-stage-one"></a>
 </h3>
@@ -123,7 +132,7 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span>                        end_times <span class="op">=</span> <span class="st">"2000"</span>,</span>
 <span>                        treatment_times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"control"</span>,</span>
 <span>                                            <span class="st">"1991"</span>, <span class="st">"1991"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpvgVlVt/init.csv</span></span>
+<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpoaPe0f/init.csv</span></span>
 <span><span class="va">init</span></span>
 <span><span class="co">#&gt;   silo_name start_time end_time treatment_time</span></span>
 <span><span class="co">#&gt; 1        73       1989     2000        control</span></span>
@@ -138,7 +147,7 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span>                               winslash <span class="op">=</span> <span class="st">"/"</span>, mustWork <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">empty_diff_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_diff_df.html">create_diff_df</a></span><span class="op">(</span><span class="va">init_filepath</span>, date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span>
 <span>                                freq <span class="op">=</span> <span class="st">"yearly"</span>, weights <span class="op">=</span> <span class="st">"both"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpvgVlVt/empty_diff_df.csv</span></span>
+<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv</span></span>
 <span><span class="va">empty_diff_df</span></span>
 <span><span class="co">#&gt;   silo_name treat common_treatment_time start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        73     0                  1991       1989     2000    both</span></span>
@@ -150,11 +159,11 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span><span class="co">#&gt; 2            NA       NA                       NA                  NA</span></span>
 <span><span class="co">#&gt; 3            NA       NA                       NA                  NA</span></span>
 <span><span class="co">#&gt; 4            NA       NA                       NA                  NA</span></span>
-<span><span class="co">#&gt;   covariates date_format   freq  n n_t anonymize_size</span></span>
-<span><span class="co">#&gt; 1       none        yyyy 1 year NA  NA             NA</span></span>
-<span><span class="co">#&gt; 2       none        yyyy 1 year NA  NA             NA</span></span>
-<span><span class="co">#&gt; 3       none        yyyy 1 year NA  NA             NA</span></span>
-<span><span class="co">#&gt; 4       none        yyyy 1 year NA  NA             NA</span></span></code></pre></div>
+<span><span class="co">#&gt;   covariates date_format   freq  n n_t anonymize_size implementation</span></span>
+<span><span class="co">#&gt; 1       none        yyyy 1 year NA  NA             NA        blended</span></span>
+<span><span class="co">#&gt; 2       none        yyyy 1 year NA  NA             NA        blended</span></span>
+<span><span class="co">#&gt; 3       none        yyyy 1 year NA  NA             NA        blended</span></span>
+<span><span class="co">#&gt; 4       none        yyyy 1 year NA  NA             NA        blended</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="staggered-adoption-stage-one">1.2 Staggered Adoption (Stage One)<a class="anchor" aria-label="anchor" href="#staggered-adoption-stage-one"></a>
@@ -170,7 +179,7 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span>                        treatment_times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="fl">6</span><span class="op">)</span>,</span>
 <span>                                            <span class="st">"1991"</span>, <span class="st">"1993"</span>, <span class="st">"1996"</span>, <span class="st">"1997"</span>,</span>
 <span>                                            <span class="st">"1997"</span>, <span class="st">"1998"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpvgVlVt/init.csv</span></span>
+<span><span class="co">#&gt; init.csv saved to: /tmp/RtmpoaPe0f/init.csv</span></span>
 <span><span class="va">init</span></span>
 <span><span class="co">#&gt;    silo_name start_time end_time treatment_time</span></span>
 <span><span class="co">#&gt; 1         73       1989     2000        control</span></span>
@@ -193,7 +202,7 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span><span class="va">empty_diff_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_diff_df.html">create_diff_df</a></span><span class="op">(</span><span class="va">init_filepath</span>, date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span>
 <span>                                freq <span class="op">=</span> <span class="st">"yearly"</span>, weights <span class="op">=</span> <span class="st">"both"</span>,</span>
 <span>                                covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"asian"</span>, <span class="st">"black"</span>, <span class="st">"male"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpvgVlVt/empty_diff_df.csv</span></span>
+<span><span class="co">#&gt; empty_diff_df.csv saved to: /tmp/RtmpoaPe0f/empty_diff_df.csv</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">empty_diff_df</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   silo_name gvar treat diff_times        gt RI start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        73 1991     0  1991;1990 1991;1991  0       1989     2000    both</span></span>
@@ -209,7 +218,12 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 <span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year NA  NA             NA</span></span>
 <span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year NA  NA             NA</span></span>
 <span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year NA  NA             NA</span></span>
-<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year NA  NA             NA</span></span></code></pre></div>
+<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year NA  NA             NA</span></span>
+<span><span class="co">#&gt;            treatment_times implementation</span></span>
+<span><span class="co">#&gt; 1 1991;1993;1996;1997;1998        blended</span></span>
+<span><span class="co">#&gt; 2 1991;1993;1996;1997;1998        blended</span></span>
+<span><span class="co">#&gt; 3 1991;1993;1996;1997;1998        blended</span></span>
+<span><span class="co">#&gt; 4 1991;1993;1996;1997;1998        blended</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -217,10 +231,12 @@ weights when computing the aggregate ATT from the subaggregate ATTs.</p>
 </h2>
 <p>The second stage function, <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code>, creates
 two CSV files. The first is the filled portion of the differences data
-frame for the respective silo. The second captures the mean (and the
-mean residualized by the specified covariates) of the outcome variable
-from the <code>start_time</code> to the <code>end_time</code> in
-intervals of <code>freq</code>.</p>
+frame for the respective silo. The second captures the mean of the
+outcome variable (and, with covariates, the covariate-adjusted time
+effects) from the <code>start_time</code> to the <code>end_time</code>
+in intervals of <code>freq</code>. In the case of common adoption, or if
+only <code>implementation = "region"</code> was chosen, the second CSV
+file is all that is needed, so the first one is not created.</p>
 <p>These are returned from <code><a href="../reference/undid_stage_two.html">undid_stage_two()</a></code> as a list of
 two data frames which can be accessed by the suffixes of
 <code>$diff_df</code> and <code>$trends_data</code>, respectively.</p>
@@ -259,26 +275,24 @@ treated as missing.</p>
 <span><span class="va">stage2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_two.html">undid_stage_two</a></span><span class="op">(</span><span class="va">empty_diff_filepath</span>, silo_name <span class="op">=</span> <span class="st">"71"</span>,</span>
 <span>                          silo_df <span class="op">=</span> <span class="va">silo_data</span>, time_column <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                          outcome_column <span class="op">=</span> <span class="st">"coll"</span>, silo_date_format <span class="op">=</span> <span class="st">"yyyy"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; filled_diff_df_71.csv saved to: /tmp/RtmpvgVlVt/filled_diff_df_71.csv</span></span>
-<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpvgVlVt/trends_data_71.csv</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">diff_df</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   silo_name treat common_treatment_time start_time end_time weights</span></span>
-<span><span class="co">#&gt; 1        71     1                  1991       1989     2000    both</span></span>
-<span><span class="co">#&gt;   diff_estimate    diff_var diff_estimate_covariates diff_var_covariates</span></span>
-<span><span class="co">#&gt; 1    0.05879783 0.002606382               0.06696561         0.002555237</span></span>
-<span><span class="co">#&gt;         covariates date_format   freq   n n_t anonymize_size</span></span>
-<span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year 569 472             NA</span></span>
+<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv</span></span>
+<span><span class="co">#&gt; This is the only file needed from this silo for common adoption. There is no filled_diff_df_71.csv.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">trends_data</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   silo_name treatment_time time mean_outcome mean_outcome_residualized</span></span>
-<span><span class="co">#&gt; 1        71           1991 1989    0.3061224                 0.1998800</span></span>
-<span><span class="co">#&gt; 2        71           1991 1990    0.2708333                 0.1502040</span></span>
-<span><span class="co">#&gt; 3        71           1991 1991    0.4000000                 0.1949109</span></span>
-<span><span class="co">#&gt; 4        71           1991 1992    0.3400000                 0.1876636</span></span>
-<span><span class="co">#&gt;         covariates date_format   freq  n</span></span>
-<span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year 49</span></span>
-<span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year 48</span></span>
-<span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year 45</span></span>
-<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year 50</span></span></code></pre></div>
+<span><span class="co">#&gt;   silo_name treatment_time time mean_outcome lambda_covariates       covariates</span></span>
+<span><span class="co">#&gt; 1        71           1991 1989    0.3061224         0.3632076 asian;black;male</span></span>
+<span><span class="co">#&gt; 2        71           1991 1990    0.2708333         0.3471528 asian;black;male</span></span>
+<span><span class="co">#&gt; 3        71           1991 1991    0.4000000         0.4660177 asian;black;male</span></span>
+<span><span class="co">#&gt; 4        71           1991 1992    0.3400000         0.4187409 asian;black;male</span></span>
+<span><span class="co">#&gt;   date_format   freq  n diff_var diff_var_covariates weights anonymize_size</span></span>
+<span><span class="co">#&gt; 1        yyyy 1 year 49       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 2        yyyy 1 year 48       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 3        yyyy 1 year 45       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 4        yyyy 1 year 50       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt;   implementation</span></span>
+<span><span class="co">#&gt; 1        blended</span></span>
+<span><span class="co">#&gt; 2        blended</span></span>
+<span><span class="co">#&gt; 3        blended</span></span>
+<span><span class="co">#&gt; 4        blended</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="staggered-adoption-stage-two">2.2 Staggered Adoption (Stage Two)<a class="anchor" aria-label="anchor" href="#staggered-adoption-stage-two"></a>
@@ -286,6 +300,7 @@ treated as missing.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Here we can see that calling `undid_stage_two()` for staggered adoption</span></span>
 <span><span class="co"># is no different than calling `undid_stage_two()` for common adoption.</span></span>
+<span><span class="co"># It also returns the filled differences data frame.</span></span>
 <span><span class="va">silo_data</span> <span class="op">&lt;-</span> <span class="va">silo71</span></span>
 <span><span class="va">silo_data</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">silo_data</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
 <span><span class="va">empty_diff_filepath</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata/staggered"</span>, <span class="st">"empty_diff_df.csv"</span>,</span>
@@ -293,8 +308,8 @@ treated as missing.</p>
 <span><span class="va">stage2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_two.html">undid_stage_two</a></span><span class="op">(</span><span class="va">empty_diff_filepath</span>, silo_name <span class="op">=</span> <span class="st">"71"</span>,</span>
 <span>                          silo_df <span class="op">=</span> <span class="va">silo_data</span>, time_column <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                          outcome_column <span class="op">=</span> <span class="st">"coll"</span>, silo_date_format <span class="op">=</span> <span class="st">"yyyy"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; filled_diff_df_71.csv saved to: /tmp/RtmpvgVlVt/filled_diff_df_71.csv</span></span>
-<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpvgVlVt/trends_data_71.csv</span></span>
+<span><span class="co">#&gt; filled_diff_df_71.csv saved to: /tmp/RtmpoaPe0f/filled_diff_df_71.csv</span></span>
+<span><span class="co">#&gt; trends_data_71.csv saved to: /tmp/RtmpoaPe0f/trends_data_71.csv</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">diff_df</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   silo_name gvar treat diff_times        gt RI start_time end_time weights</span></span>
 <span><span class="co">#&gt; 1        71 1991     1  1991;1990 1991;1991  0       1989     2000    both</span></span>
@@ -311,17 +326,27 @@ treated as missing.</p>
 <span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year  98  50             NA</span></span>
 <span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year 102  54             NA</span></span>
 <span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year  95  47             NA</span></span>
+<span><span class="co">#&gt;            treatment_times implementation</span></span>
+<span><span class="co">#&gt; 1 1991;1993;1996;1997;1998 blended;region</span></span>
+<span><span class="co">#&gt; 2 1991;1993;1996;1997;1998 blended;region</span></span>
+<span><span class="co">#&gt; 3 1991;1993;1996;1997;1998 blended;region</span></span>
+<span><span class="co">#&gt; 4 1991;1993;1996;1997;1998 blended;region</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stage2</span><span class="op">$</span><span class="va">trends_data</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   silo_name treatment_time time mean_outcome mean_outcome_residualized</span></span>
-<span><span class="co">#&gt; 1        71           1991 1989    0.3061224                 0.1998800</span></span>
-<span><span class="co">#&gt; 2        71           1991 1990    0.2708333                 0.1502040</span></span>
-<span><span class="co">#&gt; 3        71           1991 1991    0.4000000                 0.1949109</span></span>
-<span><span class="co">#&gt; 4        71           1991 1992    0.3400000                 0.1876636</span></span>
-<span><span class="co">#&gt;         covariates date_format   freq  n</span></span>
-<span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year 49</span></span>
-<span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year 48</span></span>
-<span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year 45</span></span>
-<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year 50</span></span></code></pre></div>
+<span><span class="co">#&gt;   silo_name treatment_time time mean_outcome lambda_covariates       covariates</span></span>
+<span><span class="co">#&gt; 1        71           1991 1989    0.3061224         0.3632076 asian;black;male</span></span>
+<span><span class="co">#&gt; 2        71           1991 1990    0.2708333         0.3471528 asian;black;male</span></span>
+<span><span class="co">#&gt; 3        71           1991 1991    0.4000000         0.4660177 asian;black;male</span></span>
+<span><span class="co">#&gt; 4        71           1991 1992    0.3400000         0.4187409 asian;black;male</span></span>
+<span><span class="co">#&gt;   date_format   freq  n diff_var diff_var_covariates weights anonymize_size</span></span>
+<span><span class="co">#&gt; 1        yyyy 1 year 49       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 2        yyyy 1 year 48       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 3        yyyy 1 year 45       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt; 4        yyyy 1 year 50       NA                  NA    both             NA</span></span>
+<span><span class="co">#&gt;   implementation</span></span>
+<span><span class="co">#&gt; 1 blended;region</span></span>
+<span><span class="co">#&gt; 2 blended;region</span></span>
+<span><span class="co">#&gt; 3 blended;region</span></span>
+<span><span class="co">#&gt; 4 blended;region</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -330,13 +355,26 @@ treated as missing.</p>
 <p>The third stage of <strong>undidR</strong> produces the aggregate ATT
 estimate, its standard errors, and its p-values, as well as group level
 ATT estimates for staggered adoption.</p>
-<p>In the case of staggered adoption these group level ATTs can either
-be grouped by silo (<code>agg = "silo"</code>), by treatment time
-(<code>agg = "g"</code>), by treatment time for every time period after
-treatment has started (<code>agg = "gt"</code>), or, the
-<code>"gt"</code> aggregation can further be separated by silo with
-<code>agg = "sgt"</code>. There is also an option to aggregate by time
-since treatment with <code>agg = "time"</code>.</p>
+<p>In the case of staggered adoption, the first step is ATT(r,t), the
+effect on treated silo r in period t. It is the change in the silo’s
+outcome since the period before treatment, minus the average change of
+its control silos. The group level ATTs are averages of these. They can
+be grouped by treatment time (<code>agg = "cohort"</code>), by silo
+(<code>agg = "region"</code>), by treatment time and period
+(<code>agg = "simple"</code>), by time since treatment
+(<code>agg = "time"</code>), or by period
+(<code>agg = "calendar"</code>). <code>agg = "rgt"</code> shows each
+ATT(r,t). The aggregate ATT is the average of the group level ATTs.</p>
+<p>If the silos adopted different policies, <code>agg = "policy"</code>
+computes one ATT per policy. The policies are given with
+<code>treated_policies</code>, for example
+<code>c("71" = "A", "58" = "B")</code>. See
+<code><a href="../reference/undid_stage_three.html">?undid_stage_three</a></code> for all options.</p>
+<p>In the case of common adoption only the aggregate ATT is computed. It
+is the coefficient on the treatment indicator in a regression of the
+time effects of every silo (from the trends data) on silo and time fixed
+effects, weighted by the number of observations of each silo and
+period.</p>
 <p><code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> returns an object with the class
 <code>UnDiDObj</code> which has four S3 methods: <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>,
 <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code>, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>.
@@ -350,34 +388,38 @@ can specify the confidence intervals on the event study plot with
 observe the event study plot can be restricted by setting
 <code>event_window = c(start, end)</code> where <code>start</code> and
 <code>end</code> are numeric values describing the periods before and
-after treatment time. The <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method for also inherits
+after treatment time. The <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method also inherits
 standard parameters normally used in <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>.</p>
-<p>Further, you can access the diff matrix itself that is used to
-compute subaggregate ATTs and the aggregate ATT with
-<code>UnDiDObj$diff</code>. Likewise, you can access the trends data
-with <code>UnDiDObj$trends</code>.</p>
+<p>With <code>plot_type = "conditional2"</code>, the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
+method shows the change in the outcome of each treated silo since the
+period before its treatment, next to the average change of its control
+silos.</p>
+<p>Further, for staggered adoption, you can access the ATT(r,t)’s with
+<code>UnDiDObj$att_rt</code> and, for
+<code>implementation = "blended"</code>, the diff matrix that they are
+computed from with <code>UnDiDObj$diff</code>. Likewise, you can access
+the trends data with <code>UnDiDObj$trends</code>.</p>
 <div class="section level3">
 <h3 id="common-treatment-time-stage-three">3.1 Common Treatment Time (Stage Three)<a class="anchor" aria-label="anchor" href="#common-treatment-time-stage-three"></a>
 </h3>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># `undid_stage_three()`, given a `dir_path`, will search that folder</span></span>
-<span><span class="co"># for all CSV files that begin with "filled_diff_df_" and stitch</span></span>
-<span><span class="co"># them together in order to compute the group level ATTs, aggregate ATT</span></span>
-<span><span class="co"># and associated standard errors and p-values.</span></span>
+<span><span class="co"># for all CSV files that begin with "filled_diff_df_" (not needed</span></span>
+<span><span class="co"># for common adoption) or "trends_data_" and stitch them together in order to compute the group level ATTs,</span></span>
+<span><span class="co"># aggregate ATT and associated standard errors and p-values.</span></span>
 <span><span class="va">dir_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata/common"</span>, package <span class="op">=</span> <span class="st">"undidR"</span><span class="op">)</span></span>
 <span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_three.html">undid_stage_three</a></span><span class="op">(</span><span class="va">dir_path</span>, covariates <span class="op">=</span> <span class="cn">FALSE</span>, nperm <span class="op">=</span> <span class="fl">399</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning in undid_stage_three(dir_path, covariates = FALSE, nperm = 399): If 'agg = none' then 'weights' can only be either 'none' or 'diff'.</span></span>
-<span><span class="co">#&gt; Setting weights to 'diff'.</span></span>
-<span><span class="co">#&gt; Warning in .compute_ri_pval(results, diff_df, nperm, agg, weights, max_attempts, : 'nperm' was set to 399 but only 5 exist.</span></span>
+<span><span class="co">#&gt; Warning in .ri_assignments(observed, nperm): 'nperm' was set to 399 but only 5 exist.</span></span>
 <span><span class="co">#&gt; Setting nperm =  5</span></span>
-<span><span class="co">#&gt; Warning in .compute_ri_pval(results, diff_df, nperm, agg, weights,</span></span>
-<span><span class="co">#&gt; max_attempts, : 'nperm' is less than 399.</span></span>
+<span><span class="co">#&gt; Warning in .ri_assignments(observed, nperm): 'nperm' is less than 399.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Weighting: diff</span></span>
+<span><span class="co">#&gt;   Weighting: both</span></span>
 <span><span class="co">#&gt;   Aggregation: none</span></span>
+<span><span class="co">#&gt;   Adoption: common</span></span>
 <span><span class="co">#&gt;   Not-yet-treated: FALSE</span></span>
 <span><span class="co">#&gt;   Covariates: none</span></span>
+<span><span class="co">#&gt;   Implementation: blended</span></span>
 <span><span class="co">#&gt;   HCCME: hc1</span></span>
 <span><span class="co">#&gt;   Period Length: 1 year</span></span>
 <span><span class="co">#&gt;   First Period: 1989</span></span>
@@ -385,8 +427,8 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt;   Permutations: 5</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Aggregate Results:</span></span>
-<span><span class="co">#&gt;         ATT Std. Error p-value RI p-value Jackknife SE Jackknife p-value</span></span>
-<span><span class="co">#&gt;  0.02381393 0.03538647 0.57031        0.6   0.04353676          0.622451</span></span>
+<span><span class="co">#&gt;         ATT Std. Error   p-value RI p-value Jackknife SE Jackknife p-value</span></span>
+<span><span class="co">#&gt;  0.02179189 0.03649504 0.5546297  0.6208194   0.04421929         0.6559589</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No sub-aggregate estimates available.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span></span></code></pre></div>
@@ -399,44 +441,51 @@ with <code>UnDiDObj$trends</code>.</p>
 <code class="sourceCode R"><span><span class="co"># When calling `undid_stage_three()` for staggered adoption it is</span></span>
 <span><span class="co"># important to specify the aggregation method, `agg`.</span></span>
 <span><span class="va">dir_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata/staggered"</span>, package <span class="op">=</span> <span class="st">"undidR"</span><span class="op">)</span></span>
-<span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_three.html">undid_stage_three</a></span><span class="op">(</span><span class="va">dir_path</span>, agg <span class="op">=</span> <span class="st">"silo"</span>, covariates <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_three.html">undid_stage_three</a></span><span class="op">(</span><span class="va">dir_path</span>, agg <span class="op">=</span> <span class="st">"region"</span>, covariates <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>                             nperm <span class="op">=</span> <span class="fl">399</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Completed 100 of 399 permutations</span></span>
-<span><span class="co">#&gt; Completed 200 of 399 permutations</span></span>
-<span><span class="co">#&gt; Completed 300 of 399 permutations</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">results</span><span class="op">$</span><span class="va">diff</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    silo_name gvar treat diff_times        gt RI start_time end_time weights</span></span>
-<span><span class="co">#&gt; 1         23 7670     0  1991;1990 1991;1991  0       6940    10957    both</span></span>
-<span><span class="co">#&gt; 31        32 7670     0  1991;1990 1991;1991  0       6940    10957    both</span></span>
-<span><span class="co">#&gt; 61        46 7670     0  1991;1990 1991;1991  0       6940    10957    both</span></span>
-<span><span class="co">#&gt; 91        54 7670     0  1991;1990 1991;1991  0       6940    10957    both</span></span>
-<span><span class="co">#&gt;    diff_estimate    diff_var diff_estimate_covariates diff_var_covariates</span></span>
-<span><span class="co">#&gt; 1     0.04995599 0.003043494               0.04003924         0.003095877</span></span>
-<span><span class="co">#&gt; 31    0.15384615 0.010838138               0.10568820         0.011408907</span></span>
-<span><span class="co">#&gt; 61    0.09447415 0.009542786               0.09122789         0.009400278</span></span>
-<span><span class="co">#&gt; 91   -0.13125000 0.009396742              -0.12815145         0.009625202</span></span>
-<span><span class="co">#&gt;          covariates date_format   freq   n n_t anonymize_size diff_times_post</span></span>
-<span><span class="co">#&gt; 1  asian;black;male        yyyy 1 year 334 142             NA            7670</span></span>
-<span><span class="co">#&gt; 31 asian;black;male        yyyy 1 year  92  40             NA            7670</span></span>
-<span><span class="co">#&gt; 61 asian;black;male        yyyy 1 year 106  51             NA            7670</span></span>
-<span><span class="co">#&gt; 91 asian;black;male        yyyy 1 year 109  45             NA            7670</span></span>
-<span><span class="co">#&gt;    diff_times_pre    t           y       y_var</span></span>
-<span><span class="co">#&gt; 1            7305 7670  0.04003924 0.003095877</span></span>
-<span><span class="co">#&gt; 31           7305 7670  0.10568820 0.011408907</span></span>
-<span><span class="co">#&gt; 61           7305 7670  0.09122789 0.009400278</span></span>
-<span><span class="co">#&gt; 91           7305 7670 -0.12815145 0.009625202</span></span>
+<span><span class="co">#&gt;    silo_name       gvar treat diff_times        gt RI start_time   end_time</span></span>
+<span><span class="co">#&gt; 1         23 1991-01-01     0  1991;1990 1991;1991  0 1989-01-01 2000-01-01</span></span>
+<span><span class="co">#&gt; 31        32 1991-01-01     0  1991;1990 1991;1991  0 1989-01-01 2000-01-01</span></span>
+<span><span class="co">#&gt; 61        46 1991-01-01     0  1991;1990 1991;1991  0 1989-01-01 2000-01-01</span></span>
+<span><span class="co">#&gt; 91        54 1991-01-01     0  1991;1990 1991;1991  0 1989-01-01 2000-01-01</span></span>
+<span><span class="co">#&gt;    weights diff_estimate    diff_var diff_estimate_covariates</span></span>
+<span><span class="co">#&gt; 1     both    0.04995599 0.003043494               0.04003924</span></span>
+<span><span class="co">#&gt; 31    both    0.15384615 0.010838138               0.10568820</span></span>
+<span><span class="co">#&gt; 61    both    0.09447415 0.009542786               0.09122789</span></span>
+<span><span class="co">#&gt; 91    both   -0.13125000 0.009396742              -0.12815145</span></span>
+<span><span class="co">#&gt;    diff_var_covariates       covariates date_format   freq   n n_t</span></span>
+<span><span class="co">#&gt; 1          0.003095877 asian;black;male        yyyy 1 year 334 142</span></span>
+<span><span class="co">#&gt; 31         0.011408907 asian;black;male        yyyy 1 year  92  40</span></span>
+<span><span class="co">#&gt; 61         0.009400278 asian;black;male        yyyy 1 year 106  51</span></span>
+<span><span class="co">#&gt; 91         0.009625202 asian;black;male        yyyy 1 year 109  45</span></span>
+<span><span class="co">#&gt;    anonymize_size          treatment_times implementation diff_times_post</span></span>
+<span><span class="co">#&gt; 1              NA 1991;1993;1996;1997;1998 blended;region      1991-01-01</span></span>
+<span><span class="co">#&gt; 31             NA 1991;1993;1996;1997;1998 blended;region      1991-01-01</span></span>
+<span><span class="co">#&gt; 61             NA 1991;1993;1996;1997;1998 blended;region      1991-01-01</span></span>
+<span><span class="co">#&gt; 91             NA 1991;1993;1996;1997;1998 blended;region      1991-01-01</span></span>
+<span><span class="co">#&gt;    diff_times_pre          t</span></span>
+<span><span class="co">#&gt; 1      1990-01-01 1991-01-01</span></span>
+<span><span class="co">#&gt; 31     1990-01-01 1991-01-01</span></span>
+<span><span class="co">#&gt; 61     1990-01-01 1991-01-01</span></span>
+<span><span class="co">#&gt; 91     1990-01-01 1991-01-01</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">results</span><span class="op">$</span><span class="va">trends</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   silo_name treatment_time       time mean_outcome mean_outcome_residualized</span></span>
-<span><span class="co">#&gt; 1        23        control 1989-01-01    0.3963415                 0.2236357</span></span>
-<span><span class="co">#&gt; 2        23        control 1990-01-01    0.4218750                 0.2119609</span></span>
-<span><span class="co">#&gt; 3        23        control 1991-01-01    0.4718310                 0.2435888</span></span>
-<span><span class="co">#&gt; 4        23        control 1992-01-01    0.4625850                 0.2549387</span></span>
-<span><span class="co">#&gt;         covariates date_format   freq   n time_label         y period</span></span>
-<span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year 164       1989 0.2236357      1</span></span>
-<span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year 192       1990 0.2119609      2</span></span>
-<span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year 142       1991 0.2435888      3</span></span>
-<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year 147       1992 0.2549387      4</span></span>
+<span><span class="co">#&gt;   silo_name treatment_time       time mean_outcome lambda_covariates</span></span>
+<span><span class="co">#&gt; 1        23        control 1989-01-01    0.3963415         0.4285904</span></span>
+<span><span class="co">#&gt; 2        23        control 1990-01-01    0.4218750         0.4585632</span></span>
+<span><span class="co">#&gt; 3        23        control 1991-01-01    0.4718310         0.4980372</span></span>
+<span><span class="co">#&gt; 4        23        control 1992-01-01    0.4625850         0.4820022</span></span>
+<span><span class="co">#&gt;         covariates date_format   freq   n diff_var diff_var_covariates weights</span></span>
+<span><span class="co">#&gt; 1 asian;black;male        yyyy 1 year 164       NA                  NA    both</span></span>
+<span><span class="co">#&gt; 2 asian;black;male        yyyy 1 year 192       NA                  NA    both</span></span>
+<span><span class="co">#&gt; 3 asian;black;male        yyyy 1 year 142       NA                  NA    both</span></span>
+<span><span class="co">#&gt; 4 asian;black;male        yyyy 1 year 147       NA                  NA    both</span></span>
+<span><span class="co">#&gt;   anonymize_size implementation time_label treatment_date         y period</span></span>
+<span><span class="co">#&gt; 1             NA blended;region       1989           &lt;NA&gt; 0.4285904      1</span></span>
+<span><span class="co">#&gt; 2             NA blended;region       1990           &lt;NA&gt; 0.4585632      2</span></span>
+<span><span class="co">#&gt; 3             NA blended;region       1991           &lt;NA&gt; 0.4980372      3</span></span>
+<span><span class="co">#&gt; 4             NA blended;region       1992           &lt;NA&gt; 0.4820022      4</span></span>
 <span><span class="co">#&gt;   time_since_treatment</span></span>
 <span><span class="co">#&gt; 1                   NA</span></span>
 <span><span class="co">#&gt; 2                   NA</span></span>
@@ -446,9 +495,11 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   Weighting: both</span></span>
-<span><span class="co">#&gt;   Aggregation: silo</span></span>
+<span><span class="co">#&gt;   Aggregation: region</span></span>
+<span><span class="co">#&gt;   Adoption: staggered</span></span>
 <span><span class="co">#&gt;   Not-yet-treated: FALSE</span></span>
 <span><span class="co">#&gt;   Covariates: asian, black, male</span></span>
+<span><span class="co">#&gt;   Implementation: blended</span></span>
 <span><span class="co">#&gt;   HCCME: hc1</span></span>
 <span><span class="co">#&gt;   Period Length: 1 year</span></span>
 <span><span class="co">#&gt;   First Period: 1989</span></span>
@@ -456,18 +507,18 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt;   Permutations: 399</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Aggregate Results:</span></span>
-<span><span class="co">#&gt;        ATT Std. Error    p-value RI p-value Jackknife SE Jackknife p-value</span></span>
-<span><span class="co">#&gt;  0.0732032 0.02684434 0.04143039 0.03007519    0.0366304        0.07099495</span></span>
+<span><span class="co">#&gt;         ATT Std. Error    p-value RI p-value Jackknife SE Jackknife p-value</span></span>
+<span><span class="co">#&gt;  0.07249575 0.02620402 0.03952472       0.06   0.03568103        0.06704623</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Subaggregate Results:</span></span>
 <span><span class="co">#&gt; Silo                        ATT         SE    p-value   RI p-val      JK SE   JK p-val     Weight</span></span>
-<span><span class="co">#&gt; -------------------------------------------------------------------------------------------------------------- </span></span>
-<span><span class="co">#&gt; 71                       0.0434     0.0256     0.0945     0.3083         NA         NA     0.2428</span></span>
-<span><span class="co">#&gt; 58                       0.0478     0.0246     0.0570     0.4486         NA         NA     0.2305</span></span>
-<span><span class="co">#&gt; 64                       0.0451     0.0364     0.2238     0.5965         NA         NA     0.0910</span></span>
-<span><span class="co">#&gt; 59                       0.1454     0.0345     0.0003     0.0602         NA         NA     0.2922</span></span>
-<span><span class="co">#&gt; 85                       0.0964     0.0337     0.0082     0.3258         NA         NA     0.0941</span></span>
-<span><span class="co">#&gt; 57                      -0.0812     0.0633     0.2153     0.2757         NA         NA     0.0494</span></span>
+<span><span class="co">#&gt; ------------------------------------------------------------------------------------------------- </span></span>
+<span><span class="co">#&gt; 57                      -0.0751     0.0698     0.3947     0.2925         NA         NA     0.0494</span></span>
+<span><span class="co">#&gt; 58                       0.0474     0.0176     0.0309     0.4775         NA         NA     0.2305</span></span>
+<span><span class="co">#&gt; 59                       0.1428     0.0377     0.0323     0.0850         NA         NA     0.2922</span></span>
+<span><span class="co">#&gt; 64                       0.0454     0.0232     0.1222     0.5750         NA         NA     0.0910</span></span>
+<span><span class="co">#&gt; 71                       0.0426     0.0205     0.0678     0.3200         NA         NA     0.2428</span></span>
+<span><span class="co">#&gt; 85                       0.0966     0.0225     0.0231     0.3250         NA         NA     0.0941</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">results</span>, main <span class="op">=</span> <span class="st">"My Parallel Trends Plot"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="undidR_files/figure-html/unnamed-chunk-7-1.png" class="r-plt" alt="" width="70%" style="display: block; margin: auto;"></p>
@@ -475,6 +526,118 @@ with <code>UnDiDObj$trends</code>.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">results</span>, event <span class="op">=</span> <span class="cn">TRUE</span>, ci <span class="op">=</span> <span class="fl">0.9</span>, event_window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="fl">5</span><span class="op">)</span>,</span>
 <span>     main <span class="op">=</span> <span class="st">"My Event Study Plot"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="undidR_files/figure-html/unnamed-chunk-8-1.png" class="r-plt" alt="" width="70%" style="display: block; margin: auto;"></p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">results</span>, plot_type <span class="op">=</span> <span class="st">"conditional2"</span>, treated_silos <span class="op">=</span> <span class="st">"71"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="undidR_files/figure-html/unnamed-chunk-9-1.png" class="r-plt" alt="" width="70%" style="display: block; margin: auto;"></p>
+</div>
+<div class="section level3">
+<h3 id="same-results-as-didintr">3.3 Same Results as didintR<a class="anchor" aria-label="anchor" href="#same-results-as-didintr"></a>
+</h3>
+<p>If the data can be pooled, <code>didint()</code> from the
+<strong>didintR</strong> package can be used instead. With
+<code>implementation = "region"</code>, <strong>undidR</strong> gives
+the same results as <code>didint()</code> with
+<code>ccc = "region"</code>, although no silo shares its data. The
+example below repeats <a href="https://ebjamieson97.github.io/didintR/articles/didintR.html#running-didint" class="external-link">the
+first example of the didintR website</a>, which uses all 51 silos and
+three covariates.</p>
+<p>Here, the silos compute both implementations
+(<code>implementation = "both"</code> in stage one), and
+<code>implementation</code> in stage three sets which one is used.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">merit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"https://raw.githubusercontent.com/ebjamieson97/DiDInt.jl/main/test/data/merit.csv"</span><span class="op">)</span></span>
+<span><span class="va">treated</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"34"</span> <span class="op">=</span> <span class="fl">2000</span>, <span class="st">"57"</span> <span class="op">=</span> <span class="fl">1998</span>, <span class="st">"58"</span> <span class="op">=</span> <span class="fl">1993</span>, <span class="st">"59"</span> <span class="op">=</span> <span class="fl">1997</span>, <span class="st">"61"</span> <span class="op">=</span> <span class="fl">1999</span>,</span>
+<span>             <span class="st">"64"</span> <span class="op">=</span> <span class="fl">1996</span>, <span class="st">"71"</span> <span class="op">=</span> <span class="fl">1991</span>, <span class="st">"72"</span> <span class="op">=</span> <span class="fl">1998</span>, <span class="st">"85"</span> <span class="op">=</span> <span class="fl">1997</span>, <span class="st">"88"</span> <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="va">silos</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">merit</span><span class="op">$</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">times</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">silos</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">treated</span><span class="op">)</span>, <span class="va">treated</span><span class="op">[</span><span class="va">silos</span><span class="op">]</span>, <span class="st">"control"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Stage one</span></span>
+<span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"merit"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">dir</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/create_init_csv.html">create_init_csv</a></span><span class="op">(</span><span class="va">silos</span>, <span class="st">"1989"</span>, <span class="st">"2000"</span>, <span class="va">times</span>, filepath <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/create_diff_df.html">create_diff_df</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir</span>, <span class="st">"init.csv"</span><span class="op">)</span>, date_format <span class="op">=</span> <span class="st">"yyyy"</span>,</span>
+<span>               freq <span class="op">=</span> <span class="st">"yearly"</span>, covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"male"</span>, <span class="st">"asian"</span>, <span class="st">"black"</span><span class="op">)</span>,</span>
+<span>               implementation <span class="op">=</span> <span class="st">"both"</span>, filepath <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Stage two, which every silo would run on its own data</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">silo</span> <span class="kw">in</span> <span class="va">silos</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/undid_stage_two.html">undid_stage_two</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir</span>, <span class="st">"empty_diff_df.csv"</span><span class="op">)</span>, silo_name <span class="op">=</span> <span class="va">silo</span>,</span>
+<span>                  silo_df <span class="op">=</span> <span class="va">merit</span><span class="op">[</span><span class="va">merit</span><span class="op">$</span><span class="va">state</span> <span class="op">==</span> <span class="va">silo</span>, <span class="op">]</span>, time_column <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>                  outcome_column <span class="op">=</span> <span class="st">"coll"</span>, filepath <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co"># Stage three</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1234</span><span class="op">)</span></span>
+<span><span class="va">region</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_three.html">undid_stage_three</a></span><span class="op">(</span><span class="va">dir</span>, covariates <span class="op">=</span> <span class="cn">TRUE</span>, implementation <span class="op">=</span> <span class="st">"region"</span>,</span>
+<span>                            nperm <span class="op">=</span> <span class="fl">399</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">region</span><span class="op">)</span></span></code></pre></div>
+<pre class="text"><code>  Weighting: both
+  Aggregation: cohort
+  Adoption: staggered
+  Not-yet-treated: FALSE
+  Covariates: male, asian, black
+  Implementation: region
+  HCCME: hc1
+  Period Length: 1 year
+  First Period: 1989
+  Last Period: 2000
+  Permutations: 399
+
+Aggregate Results:
+        ATT  Std. Error      p-value RI p-value Jackknife SE Jackknife p-value
+ 0.04624138 0.007698811 0.0009592368     0.1475   0.01235155      0.0004690204
+
+Subaggregate Results:
+Treatment Time              ATT         SE    p-value   RI p-val      JK SE   JK p-val     Weight
+------------------------------------------------------------------------------------------------- 
+1991                     0.0553     0.0222     0.0343     0.4850         NA         NA     0.2018
+1993                     0.0504     0.0162     0.0169     0.5275         NA         NA     0.1915
+1996                     0.0424     0.0256     0.1725     0.6225         NA         NA     0.0757
+1997                     0.0607     0.0236     0.0370     0.2550     0.0329     0.0708     0.3211
+1998                     0.0398     0.0407     0.3725     0.4975     0.0813     0.6266     0.1086
+1999                     0.0017     0.0035     0.7073     0.9750         NA         NA     0.0355
+2000                    -0.0253     0.0333     0.5862     0.7475     0.0971     0.7953     0.0658</code></pre>
+<p>The estimates and standard errors are those on the didintR website,
+also for each treatment time. The RI p-values differ a little, because
+the two packages draw different permutations.</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th></th>
+<th>ATT</th>
+<th>Standard error</th>
+<th>Jackknife standard error</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>didint()</code> with <code>ccc = "region"</code>
+</td>
+<td>0.0462414</td>
+<td>0.0076988</td>
+<td>0.0123516</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="../reference/undid_stage_three.html">undid_stage_three()</a></code> with
+<code>implementation = "region"</code>
+</td>
+<td>0.0462414</td>
+<td>0.0076988</td>
+<td>0.0123516</td>
+</tr>
+</tbody>
+</table>
+<p>The other implementation uses the same files. Its aggregate ATT is
+0.0429:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">blended</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/undid_stage_three.html">undid_stage_three</a></span><span class="op">(</span><span class="va">dir</span>, covariates <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                             implementation <span class="op">=</span> <span class="st">"blended"</span>, nperm <span class="op">=</span> <span class="fl">399</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -482,11 +645,11 @@ with <code>UnDiDObj$trends</code>.</p>
 </h2>
 <p>You can access citations by calling
 <code>citation("undidR")</code>.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"undidR"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; To cite the UN-DID paper, please use:</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Karim S, Webb M, Austin N, Strumpf E (2024).</span></span>
+<span><span class="co">#&gt;   Karim S, Webb M, Austin N, Strumpf E (2026).</span></span>
 <span><span class="co">#&gt;   "Difference-in-Differences with Unpoolable Data." _arXiv preprint</span></span>
 <span><span class="co">#&gt;   arXiv:2403.15910_. &lt;https://arxiv.org/abs/2403.15910&gt;.</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -500,7 +663,7 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt; To cite the undidR software package:</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   Jamieson E (2025). "undidR: Difference-in-Differences with Unpoolable</span></span>
-<span><span class="co">#&gt;   Data." R package version 3.0.3,</span></span>
+<span><span class="co">#&gt;   Data." R package version 4.0.0,</span></span>
 <span><span class="co">#&gt;   &lt;https://doi.org/10.32614/CRAN.package.undidR&gt;.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; To see these entries in BibTeX format, use 'print(&lt;citation&gt;,</span></span>
@@ -508,11 +671,11 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt; 'options(citation.bibtex.max=999)'.</span></span></code></pre></div>
 <p>You can also call
 <code>print(citation("undidR"), bibtex = TRUE)</code>.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"undidR"</span><span class="op">)</span>, bibtex <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; To cite the UN-DID paper, please use:</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Karim S, Webb M, Austin N, Strumpf E (2024).</span></span>
+<span><span class="co">#&gt;   Karim S, Webb M, Austin N, Strumpf E (2026).</span></span>
 <span><span class="co">#&gt;   "Difference-in-Differences with Unpoolable Data." _arXiv preprint</span></span>
 <span><span class="co">#&gt;   arXiv:2403.15910_. &lt;https://arxiv.org/abs/2403.15910&gt;.</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -521,7 +684,7 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt;   @Article{,</span></span>
 <span><span class="co">#&gt;     title = {Difference-in-Differences with Unpoolable Data},</span></span>
 <span><span class="co">#&gt;     author = {Sunny Karim and Matthew D. Webb and Nichole Austin and Erin Strumpf},</span></span>
-<span><span class="co">#&gt;     year = {2024},</span></span>
+<span><span class="co">#&gt;     year = {2026},</span></span>
 <span><span class="co">#&gt;     journal = {arXiv preprint arXiv:2403.15910},</span></span>
 <span><span class="co">#&gt;     url = {https://arxiv.org/abs/2403.15910},</span></span>
 <span><span class="co">#&gt;   }</span></span>
@@ -549,7 +712,7 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt; To cite the undidR software package:</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   Jamieson E (2025). "undidR: Difference-in-Differences with Unpoolable</span></span>
-<span><span class="co">#&gt;   Data." R package version 3.0.3,</span></span>
+<span><span class="co">#&gt;   Data." R package version 4.0.0,</span></span>
 <span><span class="co">#&gt;   &lt;https://doi.org/10.32614/CRAN.package.undidR&gt;.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; A BibTeX entry for LaTeX users is</span></span>
@@ -558,7 +721,7 @@ with <code>UnDiDObj$trends</code>.</p>
 <span><span class="co">#&gt;     title = {undidR: Difference-in-Differences with Unpoolable Data},</span></span>
 <span><span class="co">#&gt;     author = {Eric Jamieson},</span></span>
 <span><span class="co">#&gt;     year = {2025},</span></span>
-<span><span class="co">#&gt;     note = {R package version 3.0.3},</span></span>
+<span><span class="co">#&gt;     note = {R package version 4.0.0},</span></span>
 <span><span class="co">#&gt;     url = {https://doi.org/10.32614/CRAN.package.undidR},</span></span>
 <span><span class="co">#&gt;   }</span></span></code></pre></div>
 <p>Karim, S., Webb, M., Austin, N., and Strumpf, E. 2024.

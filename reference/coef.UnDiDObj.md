@@ -26,4 +26,5 @@ coef(object, level = c("agg", "sub"), ...)
 
 ## Value
 
-A data frame of coefficient estimates
+The aggregate ATT (one per policy for the policy aggregations), or a
+data frame of the sub-aggregate ATTs
