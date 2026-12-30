@@ -203,6 +203,84 @@ plot(results, event = TRUE, ci = 0.9, event_window = c(-2, 5),
 plot(results, plot_type = "conditional2", treated_silos = "71")
 ```
 
+### 3.3 Same Results as didintR
+
+If the data can be pooled, `didint()` from the **didintR** package can be used instead. With `implementation = "region"`, **undidR** gives the same results as `didint()` with `ccc = "region"`, although no silo shares its data. The example below repeats [the first example of the didintR website](https://ebjamieson97.github.io/didintR/articles/didintR.html#running-didint), which uses all 51 silos and three covariates.
+
+Here, the silos compute both implementations (`implementation = "both"` in stage one), and `implementation` in stage three sets which one is used.
+
+```{r, eval = FALSE}
+merit <- read.csv("https://raw.githubusercontent.com/ebjamieson97/DiDInt.jl/main/test/data/merit.csv")
+treated <- c("34" = 2000, "57" = 1998, "58" = 1993, "59" = 1997, "61" = 1999,
+             "64" = 1996, "71" = 1991, "72" = 1998, "85" = 1997, "88" = 2000)
+silos <- as.character(unique(merit$state))
+times <- ifelse(silos %in% names(treated), treated[silos], "control")
+
+# Stage one
+dir <- file.path(tempdir(), "merit")
+dir.create(dir)
+create_init_csv(silos, "1989", "2000", times, filepath = dir)
+create_diff_df(file.path(dir, "init.csv"), date_format = "yyyy",
+               freq = "yearly", covariates = c("male", "asian", "black"),
+               implementation = "both", filepath = dir)
+
+# Stage two, which every silo would run on its own data
+for (silo in silos) {
+  undid_stage_two(file.path(dir, "empty_diff_df.csv"), silo_name = silo,
+                  silo_df = merit[merit$state == silo, ], time_column = "year",
+                  outcome_column = "coll", filepath = dir)
+}
+
+# Stage three
+set.seed(1234)
+region <- undid_stage_three(dir, covariates = TRUE, implementation = "region",
+                            nperm = 399)
+summary(region)
+```
+
+```text
+  Weighting: both
+  Aggregation: cohort
+  Adoption: staggered
+  Not-yet-treated: FALSE
+  Covariates: male, asian, black
+  Implementation: region
+  HCCME: hc1
+  Period Length: 1 year
+  First Period: 1989
+  Last Period: 2000
+  Permutations: 399
+
+Aggregate Results:
+        ATT  Std. Error      p-value RI p-value Jackknife SE Jackknife p-value
+ 0.04624138 0.007698811 0.0009592368     0.1475   0.01235155      0.0004690204
+
+Subaggregate Results:
+Treatment Time              ATT         SE    p-value   RI p-val      JK SE   JK p-val     Weight
+------------------------------------------------------------------------------------------------- 
+1991                     0.0553     0.0222     0.0343     0.4850         NA         NA     0.2018
+1993                     0.0504     0.0162     0.0169     0.5275         NA         NA     0.1915
+1996                     0.0424     0.0256     0.1725     0.6225         NA         NA     0.0757
+1997                     0.0607     0.0236     0.0370     0.2550     0.0329     0.0708     0.3211
+1998                     0.0398     0.0407     0.3725     0.4975     0.0813     0.6266     0.1086
+1999                     0.0017     0.0035     0.7073     0.9750         NA         NA     0.0355
+2000                    -0.0253     0.0333     0.5862     0.7475     0.0971     0.7953     0.0658
+```
+
+The estimates and standard errors are those on the didintR website, also for each treatment time. The RI p-values differ a little, because the two packages draw different permutations.
+
+| | ATT | Standard error | Jackknife standard error |
+|---|---|---|---|
+| `didint()` with `ccc = "region"` | 0.0462414 | 0.0076988 | 0.0123516 |
+| `undid_stage_three()` with `implementation = "region"` | 0.0462414 | 0.0076988 | 0.0123516 |
+
+The other implementation uses the same files. Its aggregate ATT is 0.0429:
+
+```{r, eval = FALSE}
+blended <- undid_stage_three(dir, covariates = TRUE,
+                             implementation = "blended", nperm = 399)
+```
+
 ## References
 
 You can access citations by calling `citation("undidR")`.
