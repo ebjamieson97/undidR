@@ -32,6 +32,7 @@
   * `undid_stage_three()` warns about silos that are left out because only one of their two files is in the folder, and stops if the files of some silos were made with another `empty_diff_df.csv` that has other periods. Before, it gave an ATT without saying so.
   * Clearer messages about files that are missing, have semicolons instead of commas, or are not saved as UTF-8.
   * Dates in the `init.csv` can have days and months with one digit, such as 1/1/2000. The covariates in it can be separated by semicolons or commas.
+* New vignette on the methods, `vignette("details", package = "undidR")`.
 * `undid_date_formats()` now also lists `"mm/yyyy"`, `"mm-yyyy"`, and `"mmyyyy"`. The time column in `undid_stage_two()` can also be `POSIXct`.
 
 # undidR 3.0.3

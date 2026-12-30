@@ -45,6 +45,8 @@ For a set of detailed examples see the package vignette using:
 vignette("undidR", package = "undidR")
 ```
 
+The methods are described in `vignette("details", package = "undidR")`. Both are also on the [website](https://ebjamieson97.github.io/undidR/).
+
 The following code chunks show some basic examples of using **undidR**
 at each of its three stages.
 

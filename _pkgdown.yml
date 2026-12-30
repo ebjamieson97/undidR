@@ -1,4 +1,57 @@
 url: https://ebjamieson97.github.io/undidR/
+
 template:
   bootstrap: 5
+  math-rendering: mathjax
 
+navbar:
+  structure:
+    left: [reference, details, examples, news]
+    right: [search, github]
+  components:
+    reference:
+      text: Functions
+      href: reference/index.html
+    details:
+      text: Details
+      href: articles/details.html
+    examples:
+      text: Examples
+      href: articles/undidR.html
+
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - details
+  - undidR
+
+reference:
+- title: "Stage One: Initialize"
+  desc: >
+    The coordinator creates the CSV file that is sent to every silo.
+  contents:
+  - create_init_csv
+  - create_diff_df
+  - undid_date_formats
+- title: "Stage Two: Silos"
+  desc: >
+    Every silo runs this function on its own data and sends the CSV files back.
+  contents:
+  - undid_stage_two
+- title: "Stage Three: Analysis"
+  desc: >
+    The coordinator computes the results from the CSV files of all silos.
+  contents:
+  - undid_stage_three
+- title: "Results and Plots"
+  desc: >
+    `undid_stage_three()` returns its results as an `UnDiDObj`, which has these methods.
+  contents:
+  - summary.UnDiDObj
+  - print.UnDiDObj
+  - coef.UnDiDObj
+  - plot.UnDiDObj
+- title: "Example Data"
+  contents:
+  - silo71
