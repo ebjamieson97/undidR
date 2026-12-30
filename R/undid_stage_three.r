@@ -250,8 +250,8 @@ undid_stage_three <- function(dir_path, agg = "cohort", weights = NULL,
   policies <- .parse_policies(treated_policies, treated_silos, by_policy)
   pool <- if (by_policy && combine_policies) policy_weighting
   if (is.null(weights)) {
-    # (files of earlier versions may not have the choice of stage one)
-    weights <- na.omit(c(source$weights, "both"))[1]
+    # (trends data from earlier versions do not have the choice of stage one)
+    weights <- na.omit(c(trends$weights, diff_df$weights))[1]
   }
   weights <- .check_option(weights, "weights",
                            c("none", "diff", "att", "both"))

@@ -329,4 +329,13 @@ test_that("the weights default to the choice made in stage one", {
       expect_equal(default$agg$att, chosen$agg$att)
     }
   }
+  # Trends data from earlier versions do not have the column
+  dir <- run_stages(simulate_staggered(), staggered_times, "2000", "2006",
+                    weights = "none")
+  for (file in list.files(dir, "^trends_data_", full.names = TRUE)) {
+    trends <- read.csv(file, colClasses = "character", na.strings = character())
+    trends$weights <- NULL
+    write.csv(trends, file, row.names = FALSE, quote = FALSE)
+  }
+  expect_equal(undid_stage_three(dir, verbose = NULL)$specs$weighting, "none")
 })
